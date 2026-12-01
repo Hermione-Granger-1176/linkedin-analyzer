@@ -26,7 +26,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "pandas>=3.1.0",
+    "pandas>=3.1.1",
     "openpyxl>=3.1.0",
 ]
 
@@ -35,9 +35,9 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=4.0.0",
     "mypy>=2.4.1",
-    "ruff>=0.17.3",
+    "ruff>=0.17.6",
     "vulture>=2.14",
-    "pandas-stubs>=2.0.0",
+    "pandas-stubs>=3.1.0.261029",
     "yamllint>=1.38.0",
     "PyYAML>=6.0.3",
     "types-PyYAML>=6.0.12",

@@ -140,6 +140,19 @@ function gazeTransform() {
     return gaze.style.transform;
 }
 
+/**
+ * Read the gaze translation as numbers, whichever form the DOM serializes it in.
+ * @returns {[number, number]} The x and y offsets in pixels.
+ */
+function gazeOffset() {
+    const transform = gazeTransform();
+    const match = /^translate\((-?[\d.]+)px(?:, (-?[\d.]+)px)?\)$/.exec(transform);
+    if (!match) {
+        throw new Error(`Expected a translate() gaze transform, got "${transform}"`);
+    }
+    return [Number(match[1]), Number(match[2] ?? 0)];
+}
+
 describe("alive", () => {
     beforeEach(() => {
         vi.useFakeTimers();
@@ -174,7 +187,7 @@ describe("alive", () => {
             // Hero centre is (150, 150); the pointer is well past the reach.
             movePointerTo(600, 600);
 
-            expect(gazeTransform()).toBe("translate(1.60px, 0.80px)");
+            expect(gazeOffset()).toEqual([1.6, 0.8]);
         });
 
         it("shifts them the other way for a pointer above and to the left", async () => {
@@ -185,7 +198,7 @@ describe("alive", () => {
             // Centre is (150, 150), so this is past the reach on both axes.
             movePointerTo(-200, -200);
 
-            expect(gazeTransform()).toBe("translate(-1.60px, -0.80px)");
+            expect(gazeOffset()).toEqual([-1.6, -0.8]);
         });
 
         it("scales the glance with distance rather than jumping to the cap", async () => {
@@ -196,7 +209,7 @@ describe("alive", () => {
             // 140px right of centre is half of the 280px reach.
             movePointerTo(290, 150);
 
-            expect(gazeTransform()).toBe("translate(0.80px, 0.00px)");
+            expect(gazeOffset()).toEqual([0.8, 0]);
         });
 
         it("moves the eyes once per frame however many moves arrive", async () => {
@@ -211,7 +224,7 @@ describe("alive", () => {
             expect(frames).toHaveLength(1);
             frames[0]();
             // The frame lands on the newest position, not the first one queued.
-            expect(gazeTransform()).toBe("translate(1.60px, 0.00px)");
+            expect(gazeOffset()).toEqual([1.6, 0]);
         });
 
         it("aims again when a scroll moves the hero under a still pointer", async () => {
@@ -219,7 +232,7 @@ describe("alive", () => {
             initAlive();
             measureHero();
             movePointerTo(290, 150);
-            expect(gazeTransform()).toBe("translate(0.80px, 0.00px)");
+            expect(gazeOffset()).toEqual([0.8, 0]);
 
             // The page scrolls, so the hero sits 90px higher than the pointer
             // last saw it, without the pointer having moved at all.
@@ -227,7 +240,7 @@ describe("alive", () => {
             window.dispatchEvent(new Event("scroll"));
             runFrames();
 
-            expect(gazeTransform()).toBe("translate(0.80px, 0.26px)");
+            expect(gazeOffset()).toEqual([0.8, 0.26]);
         });
 
         it("books nothing on a scroll before any pointer has been seen", async () => {
@@ -293,7 +306,7 @@ describe("alive", () => {
             initAlive();
             measureHero({ left: 0, top: 0, width: 100, height: 100 });
             movePointerTo(600, 600);
-            expect(gazeTransform()).toBe("translate(1.60px, 0.80px)");
+            expect(gazeOffset()).toEqual([1.6, 0.8]);
 
             // A box with height but no width has no usable centre, so the
             // current glance is cleared.
@@ -502,14 +515,14 @@ describe("alive", () => {
             initAlive();
             measureHero();
             movePointerTo(600, 600);
-            expect(gazeTransform()).toBe("translate(1.60px, 0.80px)");
+            expect(gazeOffset()).toEqual([1.6, 0.8]);
 
             mockPreferences({ reduceMotion: true });
             movePointerTo(-200, -200);
             vi.advanceTimersByTime(IDLE_DELAY_MS);
 
             // The glance already shown stays where it was. No new glance is drawn.
-            expect(gazeTransform()).toBe("translate(1.60px, 0.80px)");
+            expect(gazeOffset()).toEqual([1.6, 0.8]);
             expect(hero().classList.contains("is-bored")).toBe(false);
         });
 
@@ -525,7 +538,7 @@ describe("alive", () => {
 
             mockPreferences();
             movePointerTo(600, 600);
-            expect(gazeTransform()).toBe("translate(1.60px, 0.80px)");
+            expect(gazeOffset()).toEqual([1.6, 0.8]);
 
             // The pointer move counts as activity, so the wait starts over.
             vi.advanceTimersByTime(IDLE_DELAY_MS);

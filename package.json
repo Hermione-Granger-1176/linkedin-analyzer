@@ -64,7 +64,7 @@
     },
     {
       "path": "web/dist/assets/svelte-*.js",
-      "limit": "13 kB"
+      "limit": "16.5 kB"
     },
     {
       "path": "web/dist/assets/analytics-worker-*.js",

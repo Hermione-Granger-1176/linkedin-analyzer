@@ -19,7 +19,7 @@ DOCKER              ?= docker
 PY_PATHS            := src/ tests/ scripts/*.py scripts/checks/ scripts/ci/ scripts/gh/ scripts/lib/ scripts/lint/ scripts/setup/
 PY_TYPE_PATHS       := src/ scripts/*.py scripts/checks/ scripts/ci/ scripts/gh/ scripts/lib/ scripts/lint/ scripts/setup/
 PLAYWRIGHT_BROWSERS := chromium firefox webkit
-PLAYWRIGHT_CI_IMAGE := mcr.microsoft.com/playwright:v1.64.1-noble@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea
+PLAYWRIGHT_CI_IMAGE := mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
 # Run a command in the pinned hosted-CI image as the calling user, with the
 # checkout mounted. The image omits GNU make, so callers run npm or node.
 PLAYWRIGHT_CONTAINER_RUN = $(DOCKER) run --rm --init --ipc=host --user "$$(id -u):$$(id -g)" --env CI=true --volume "$(CURDIR):/work" --workdir /work $(PLAYWRIGHT_CI_IMAGE)

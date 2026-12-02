@@ -1,6 +1,8 @@
 # ADR-013: npm override for patched minimatch
 
-**Date:** 2026-11-12 **Status:** Proposed **Deciders:** Aditya Kumar Darak
+**Date:** 2026-11-12 **Status:** Superseded **Resolved:** 2026-12-02 **Deciders:** Aditya Kumar Darak
+
+This decision is superseded because upstream dependency ranges now accept a patched minimatch. Without the override, the tree resolves minimatch 11.0.8 everywhere except filelist's unaffected 5.1.9 copy, so `make check-overrides` reported the override as unnecessary and it has been removed.
 
 ## Context
 

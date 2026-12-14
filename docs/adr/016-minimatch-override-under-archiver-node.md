@@ -29,13 +29,13 @@ Add this parent-scoped npm override:
 
 The override applies to the whole `archiver-node` subtree, so it covers the `readdir-glob` copy too. Both packages resolve the hoisted `minimatch` 11.0.10. The override leaves `filelist`'s `minimatch` 5.1.9 unchanged because that version is outside both affected ranges.
 
-ADR-013's range-keyed form, `minimatch@>=7.0.0 <11.0.8`, was tried first. npm 11 applied it, but `npm ci` under npm 10, which Node 22 ships and CI runs, rejected the lockfile it produced. The parent-scoped form installs under both npm versions.
+The first attempt used ADR-013's range-keyed form, `minimatch@>=7.0.0 <11.0.8`. npm 11 applied it, but `npm ci` under npm 10, which Node 22 ships and CI runs, rejected the lockfile it produced. The parent-scoped form installs under both npm versions.
 
 ## Consequences
 
 - `archiver-node` and `readdir-glob` run `minimatch` 11, one major version above their declared range. `readdir-glob` uses only the `Minimatch` class, which `minimatch` 11 keeps. `archiver-node` does not call `minimatch` directly.
-- npm keeps an existing nested lockfile entry when an override is added. The two `minimatch` 10.2.6 entries under `archiver-node` and `readdir-glob` were deleted from `package-lock.json` before the refresh.
-- The lockfile was refreshed with `make lock-node NPM="npx -y npm@11.21.3"`. npm 10 drops the `libc` fields that npm 11 records, so a refresh with npm 10 adds unrelated changes.
+- npm keeps an existing nested lockfile entry when you add an override. This change deleted the two `minimatch` 10.2.6 entries under `archiver-node` and `readdir-glob` from `package-lock.json` before refreshing it.
+- This change refreshed the lockfile with `make lock-node NPM="npx -y npm@11.21.3"`. npm 10 drops the `libc` fields that npm 11 records, so a refresh with npm 10 adds unrelated changes.
 - Remove the override when `make check-overrides` reports it unnecessary. That happens once `write-excel-file` accepts `archiver-node` 9, or an `archiver-node` 8.x release accepts `minimatch` 11. Then run `make ci-web` and `make audit-node`, and mark this ADR as superseded.
 
 ## Validation

@@ -9,8 +9,13 @@ import { downloadBlob } from "../../shared/ui/download.js";
 import { getConfig } from "./configs.js";
 
 /** @typedef {import("write-excel-file/browser").CellObject} CellObject */
-/** @typedef {import("write-excel-file/browser").Value} CellValue */
-/** @typedef {StringConstructor|NumberConstructor|BooleanConstructor|DateConstructor} CellTypeName */
+/**
+ * A write-excel-file cell type paired with a value of that type.
+ * @typedef {{type: StringConstructor, value: string}
+ *     | {type: NumberConstructor, value: number}
+ *     | {type: BooleanConstructor, value: boolean}
+ *     | {type: DateConstructor, value: Date}} TypedCellValue
+ */
 
 /**
  * A sheet cell as given in a spec: a plain value, or `{value, hyperlink}` for a link.
@@ -113,38 +118,24 @@ export const ExcelGenerator = (() => {
     }
 
     /**
-     * Pick the write-excel-file cell type for a value.
+     * Pick the write-excel-file cell type for a value and coerce the value to it.
      * @param {unknown} value - Cell value
-     * @returns {CellTypeName}
+     * @returns {TypedCellValue}
      */
-    function getCellType(value) {
+    function toTypedCellValue(value) {
         if (isFiniteNumber(value)) {
-            return Number;
+            return { type: Number, value };
         }
         if (typeof value === "boolean") {
-            return Boolean;
+            return { type: Boolean, value };
         }
         if (value instanceof Date && Number.isFinite(value.getTime())) {
-            return Date;
+            return { type: Date, value };
         }
-        return String;
-    }
-
-    /**
-     * Coerce a value to what its cell type expects.
-     * @param {unknown} value - Cell value
-     * @param {CellTypeName} type - Cell type from getCellType()
-     * @returns {CellValue}
-     */
-    function normalizeCellValue(value, type) {
         if (value === null || typeof value === "undefined") {
-            return "";
+            return { type: String, value: "" };
         }
-        if (type === Number || type === Boolean || type === Date) {
-            // getCellType() only picks these types for a matching value.
-            return /** @type {number|boolean|Date} */ (value);
-        }
-        return String(value);
+        return { type: String, value: String(value) };
     }
 
     /**
@@ -254,11 +245,9 @@ export const ExcelGenerator = (() => {
      */
     function createValueCell(cell, wrap) {
         const text = valueToText(cell);
-        const type = getCellType(cell.value);
         /** @type {CellObject} */
         const baseCell = {
-            type,
-            value: normalizeCellValue(cell.value, type),
+            ...toTypedCellValue(cell.value),
             alignVertical: "top",
             wrap,
             height: DATA_ROW_HEIGHT,

@@ -19,5 +19,6 @@ These records preserve the reasoning behind choices that affect the repository's
 - [ADR-013: npm override for patched minimatch](013-minimatch-override.md)
 - [ADR-014: Noise-controlled benchmark gate in CI](014-noise-controlled-benchmark-gate.md)
 - [ADR-015: Large-export investigation, October 2026](015-large-export-investigation.md)
+- [ADR-016: npm override for minimatch under archiver-node](016-minimatch-override-under-archiver-node.md)
 
 When adding a record, use the next number, keep the file name descriptive, and link it from this page. Use the existing sections for context, decision, consequences, and validation when they apply.

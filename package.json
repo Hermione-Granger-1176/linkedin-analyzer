@@ -118,6 +118,9 @@
     "vitest": "^5.0.2"
   },
   "overrides": {
-    "glob": "^14.0.3"
+    "glob": "^14.0.3",
+    "archiver-node": {
+      "minimatch": "^11.0.8"
+    }
   }
 }

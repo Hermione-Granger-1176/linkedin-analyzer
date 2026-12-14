@@ -41,6 +41,25 @@ import { WIRE_METRIC_NAMES } from "./metrics.js";
 let sentryReady = false;
 const TELEMETRY_CONSENT_STORAGE_KEY = "linkedin-analyzer:telemetry-consent";
 const SENTRY_TUNNEL_PATH = "/api/sentry-tunnel";
+/**
+ * Every SDK data collection category, each set to collect nothing. The type check fails
+ * when an SDK update adds a category, so each new one is set here before it can collect.
+ * @satisfies {import("@sentry/browser").ExhaustiveDataCollection}
+ */
+const DATA_COLLECTION = {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: false,
+    httpBodies: [],
+    urlQueryParams: false,
+    graphQL: { document: false, variables: false },
+    genAI: { inputs: false, outputs: false },
+    mcp: { inputs: false, outputs: false },
+    databaseQueryData: false,
+    queues: false,
+    stackFrameVariables: false,
+    frameContextLines: 0,
+};
 const NOISY_EVENT_PATTERNS = [
     /ResizeObserver loop limit exceeded/i,
     /ResizeObserver loop completed with undelivered notifications/i,
@@ -627,13 +646,7 @@ export function initSentry() {
         environment,
         release,
         defaultIntegrations: false,
-        dataCollection: {
-            userInfo: false,
-            cookies: false,
-            httpHeaders: false,
-            httpBodies: [],
-            urlQueryParams: false,
-        },
+        dataCollection: DATA_COLLECTION,
         maxBreadcrumbs: 0,
         beforeSend(event, hint) {
             clearHintAttachments(hint);

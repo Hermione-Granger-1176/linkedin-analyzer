@@ -43,7 +43,8 @@ describe("buildTutorialMascot()", () => {
     it("draws in the app's ink so the poses follow the theme", () => {
         const mascot = buildTutorialMascot();
 
-        expect(mascot.querySelectorAll(".pip-ink").length).toBeGreaterThan(0);
+        expect(mascot.querySelector('[href="#pip-pose-point"]')).not.toBeNull();
+        expect(mascot.querySelector('[href="#pip-pose-welcome"]')).not.toBeNull();
         expect(mascot.querySelector(".pip-blink")).not.toBeNull();
     });
 });

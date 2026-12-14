@@ -3,21 +3,19 @@ import { describe, expect, it } from "vitest";
 import { generateInsights } from "../../../src/features/analytics/insights.js";
 import { buildInsightReaction } from "../../../src/features/insights/reactions.js";
 
-/* Each insight id that features/analytics/insights.js can emit, with a marker
-   string from the SVG that only that id's pose contains. */
 const POSED_IDS = [
-    ["early-bird", "M55 84 Q40 74 36 60"],
-    ["night-owl", "M97 42 H114 V58 Q114 64 105.5 64 Q97 64 97 58 Z"],
-    ["steady-pace", "M99.6 54.1 L112.1 41.6 A5.5 5.5 0 0 1 119.9 49.4 L107.4 61.9 Z"],
-    ["trending-up", "M90 77 Q96 70 95 63"],
-    ["slowing", "pip-drop"],
-    ["topic-shift", "M114 40 L120 46 L114 52"],
-    ["engagement-shift", "L99 40 V34"],
-    ["quiet-stretch", "insight-reaction-zzz"],
-    ["super-engager", "M110 58 V46 Q110 42 113 42 Q116 42 116 46 V58 Z"],
-    ["topic-master", "pip-pencil"],
-    ["streak", "M114 52 l9 -3"],
-    ["weekday", "M99.6 54.1 L112.1 41.6 A5.5 5.5 0 0 1 119.9 49.4 L107.4 61.9 Z"],
+    ["early-bird", "#pip-pose-stretch"],
+    ["night-owl", "#pip-pose-coffee"],
+    ["steady-pace", "#pip-pose-thumbs-up"],
+    ["trending-up", "#pip-pose-flex"],
+    ["slowing", "#pip-pose-breather"],
+    ["topic-shift", "#pip-pose-point"],
+    ["engagement-shift", "#pip-pose-discuss"],
+    ["quiet-stretch", "#pip-pose-doze"],
+    ["super-engager", "#pip-pose-high-five"],
+    ["topic-master", "#pip-pose-trophy"],
+    ["streak", "#pip-pose-fist-pump"],
+    ["weekday", "#pip-pose-thumbs-up"],
 ];
 
 describe("buildInsightReaction", () => {
@@ -39,7 +37,7 @@ describe("buildInsightReaction", () => {
         expect(markup).toContain('class="pip-blink"');
     });
 
-    /* steady-pace and weekday share ARMS_THUMBS_UP. This test checks that each
+    /* steady-pace and weekday share the thumbs-up drawing. This test checks that each
        id gets its assigned pose, not that all twelve poses differ. */
     it.each(POSED_IDS)("gives %s the pose it was assigned", (id, marker) => {
         expect(buildInsightReaction(id)).toContain(marker);
@@ -75,8 +73,8 @@ describe("buildInsightReaction", () => {
             const markup = buildInsightReaction(id);
 
             expect(markup).toBe(buildInsightReaction("no-such-insight"));
-            // The resting arms.
-            expect(markup).toContain("M85 84 Q96 92 97 102");
+            // The neutral reading pose.
+            expect(markup).toContain("#pip-pose-read");
         },
     );
 
@@ -91,6 +89,6 @@ describe("buildInsightReaction", () => {
 
         expect(host.childElementCount).toBe(1);
         expect(host.firstElementChild.tagName.toLowerCase()).toBe("svg");
-        expect(host.firstElementChild.getAttribute("viewBox")).toBe("26 4 98 98");
+        expect(host.firstElementChild.getAttribute("viewBox")).toBe("13 0 126 126");
     });
 });

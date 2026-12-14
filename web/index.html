@@ -110,226 +110,295 @@
                     />
                 </filter>
 
-                <!-- Shared poses and parts. Poses are wrapped in SVGs so CSS can
-                position them without changing their viewBox. Parts are groups, not
-                symbols. Pose-specific animation classes stay on inline content, since
-                ancestor selectors cannot cross a <use> shadow tree. -->
-
-                <!-- Pip leaning on the speech bubble. The adjacent text carries the
-                meaning, so this drawing is decorative. -->
-                <g id="pip-tipster">
-                    <g filter="url(#pipWobble)">
-                        <!-- Crossed ankles. -->
-                        <path class="pip-ink" d="M40 108 Q38 126 36 140" />
-                        <path class="pip-ink pip-solid" d="M36 140 Q26 142 26 146 L37 146 Z" />
-                        <path class="pip-ink" d="M26 108 Q30 128 43 139" />
-                        <path class="pip-ink pip-solid" d="M43 139 Q51 143 49 147 L40 143 Z" />
-                        <!-- Tilt the body and head toward the bubble. -->
-                        <g transform="rotate(7 34 114)">
-                            <g transform="rotate(6 34 70)">
-                                <path
-                                    class="pip-ink pip-hood"
-                                    d="M17 84 C12 74 15 60 26 61 C29 66 39 66 42 61 C53 60 56 74 51 84 Q34 88 17 84 Z"
-                                />
-                                <circle class="pip-ink pip-paper" cx="34" cy="44" r="22" />
-                                <path class="pip-ink" d="M12 44 Q7 47 12 52" />
-                                <path class="pip-ink" d="M56 44 Q61 47 56 52" />
-                                <path class="pip-ink pip-brow" d="M21.5 37 Q26 33.5 30.5 36.5" />
-                                <path class="pip-ink pip-brow" d="M46.5 36 Q42 32.5 37.5 35.5" />
-                                <g class="pip-blink">
-                                    <circle class="pip-eye" cx="26" cy="42" r="3.6" />
-                                    <circle class="pip-eye" cx="42" cy="42" r="3.6" />
-                                </g>
-                                <path class="pip-ink" d="M34 45 Q37 49 33 50" />
-                                <path class="pip-ink" d="M24 55 C28 62 40 62 44 55" />
-                                <path
-                                    class="pip-hair"
-                                    d="M16 32 C12 24 14 16 24 13 C34 9 46 12 51 20 C55 26 55 31 54 37 L51 42 Q50 32 47.5 35 Q44 22 41 28 Q38 20 34 30 Q31 20 27 28 Q23.5 19 20 29 Z"
-                                />
-                                <path class="pip-wisp" d="M38 10 q5 -3 9 0" />
-                                <path class="pip-wisp" d="M28 11.4 q3 -3 6 -1" />
-                                <path class="pip-wisp" d="M17 31 q-2 4 -1 7" />
-                            </g>
-                            <path class="pip-ink" d="M22 64 C26 70 42 70 46 64" />
-                            <path class="pip-ink" d="M34 66 L34 75" />
-                            <path
-                                class="pip-ink pip-jacket"
-                                d="M18 79 Q34 72 50 79 L53 110 Q34 116 15 110 Z"
-                            />
-                            <path class="pip-ink" d="M27 76 Q34 83 41 76" />
-                            <path class="pip-cord" d="M29 81 q-2 5 -1 8" />
-                            <ellipse class="pip-aglet" cx="28" cy="91" rx="2" ry="2.8" />
-                            <path class="pip-cord" d="M39 81 q2 5 1 8" />
-                            <ellipse class="pip-aglet" cx="40" cy="91" rx="2" ry="2.8" />
-                            <path class="pip-ink" d="M22 98 Q34 104 46 98 L45 106 Q34 110 23 106 Z" />
-                        </g>
-                        <!-- One hand is in the pocket. The other arm rests against the speech bubble. -->
-                        <path class="pip-ink" d="M22 80 Q12 92 20 99" />
-                        <path class="pip-ink" d="M55 86 Q70 94 81 92" />
-                        <path class="pip-ink" d="M81 92 Q84 74 80 62" />
-                        <circle class="pip-ink pip-paper" cx="79" cy="58" r="4.8" />
-                    </g>
+                <!-- Pose layers share a 140 by 160 canvas. Keep animated eyes
+                     outside use instances for the hero's pointer tracking. -->
+                <g id="pip-head">
+                    <path class="pip-ink pip-hood" d="M55 85 Q43 70 52 64 Q62 59 84 63 Q95 65 86 83 Z" />
+                    <path class="pip-ink pip-paper" d="M62 61 L61 73 Q71 82 78 72 L77 63 Z" />
+                    <path class="pip-ink pip-paper" d="M50 42 C46 19 76 13 87 29 Q92 35 91 48 C91 62 82 69 72 68 Q57 67 52 55 C41 56 42 40 50 43 Z" />
+                    <path class="pip-wisp" d="M48 48 Q50 47 51 51" />
+                    <path class="pip-ink pip-pencil" d="M49 44 L40 24 L41 16 L46 21 L53 42 Z" />
+                    <path class="pip-wisp" d="M41 24 L46 22" />
                 </g>
-
-                <!-- Waiting pose with the hood up and pen moving. -->
-                <g id="pip-loader">
-                    <g filter="url(#pipWobble)">
-                        <g transform="rotate(-4 152 106)">
-                            <rect
-                                class="pip-ink pip-paper"
-                                x="118"
-                                y="72"
-                                width="74"
-                                height="62"
-                                rx="3"
-                            />
-                            <path class="pip-ink pip-mark" d="M128 88 Q145 82 166 90 T182 86" />
-                            <path
-                                class="pip-ink pip-mark pip-mark-2"
-                                d="M128 104 Q148 98 168 105 T182 101"
-                            />
-                            <path class="pip-ink pip-mark pip-mark-3" d="M128 120 Q142 115 158 121" />
-                        </g>
-                        <g class="pip-bob">
-                            <path
-                                class="pip-ink pip-hood"
-                                d="M43 86 C38 76 41 62 52 63 C55 68 65 68 68 63 C79 62 82 76 77 86 Q60 90 43 86 Z"
-                            />
-                            <circle class="pip-ink pip-paper" cx="60" cy="46" r="22" />
-                            <path class="pip-ink" d="M38 46 Q33 49 38 54" />
-                            <path class="pip-ink pip-brow" d="M47.5 44 Q52 40.5 56.5 43.5" />
-                            <path class="pip-ink pip-brow" d="M72.5 43 Q68 39.5 63.5 42.5" />
-                            <g class="pip-blink">
-                                <circle class="pip-eye" cx="52" cy="49" r="3.2" />
-                                <circle class="pip-eye" cx="68" cy="49" r="3.2" />
-                            </g>
-                            <path class="pip-ink" d="M60 52 Q63 56 59 57" />
-                            <path class="pip-ink" d="M51 59 Q60 64 68 58" />
-                            <path class="pip-ink pip-tongue" d="M53 60 q5 0 4 5 q-4 2 -5 -2 Z" />
-                            <g class="pip-flick">
-                                <path
-                                    class="pip-hair"
-                                    d="M42 34 C38 26 40 18 50 15 C60 11 72 14 77 22 C81 28 81 33 80 39 L77 44 Q76 34 73.5 37 Q70 24 67 30 Q64 22 60 32 Q57 22 53 30 Q49.5 21 46 31 Z"
-                                />
-                                <path class="pip-wisp" d="M64 12 q5 -3 9 0" />
-                                <path class="pip-wisp" d="M54 13.4 q3 -3 6 -1" />
-                                <path class="pip-wisp" d="M43 33 q-2 4 -1 7" />
-                            </g>
-                            <path class="pip-ink" d="M48 66 C52 72 68 72 72 66" />
-                            <path class="pip-ink" d="M60 68 L60 77" />
-                            <path
-                                class="pip-ink pip-jacket"
-                                d="M44 81 Q60 74 76 81 L79 112 Q60 118 41 112 Z"
-                            />
-                            <path class="pip-ink" d="M53 78 Q60 85 67 78" />
-                            <path class="pip-cord" d="M55 83 q-2 5 -1 8" />
-                            <ellipse class="pip-aglet" cx="54" cy="93" rx="2" ry="2.8" />
-                            <path class="pip-cord" d="M65 83 q2 5 1 8" />
-                            <ellipse class="pip-aglet" cx="66" cy="93" rx="2" ry="2.8" />
-                            <path class="pip-ink" d="M48 100 Q60 106 72 100 L71 108 Q60 112 49 108 Z" />
-                            <path class="pip-ink" d="M45 84 Q34 96 33 108" />
-                            <circle class="pip-ink pip-paper" cx="32" cy="111" r="4" />
-                            <path class="pip-ink" d="M52 115 Q48 129 49 145" />
-                            <path class="pip-ink" d="M69 115 Q73 129 72 145" />
-                            <path class="pip-ink pip-solid" d="M49 145 Q40 146 40 150 L51 150 Z" />
-                            <path class="pip-ink pip-solid" d="M72 145 Q81 146 81 150 L70 150 Z" />
-                            <g class="pip-scribble">
-                                <path class="pip-ink" d="M76 84 Q94 88 108 98" />
-                                <circle class="pip-ink pip-paper" cx="112" cy="100" r="4.6" />
-                                <path
-                                    class="pip-ink pip-pencil"
-                                    d="M110 96 L114 91 L131 78 L134 84 L117 97 Z"
-                                />
-                                <path class="pip-ink" d="M131 78 L134 84" />
-                            </g>
-                        </g>
-                        <g class="pip-speed">
-                            <line x1="96" y1="60" x2="106" y2="54" />
-                            <line x1="100" y1="70" x2="111" y2="66" />
-                            <line x1="94" y1="50" x2="102" y2="43" />
-                        </g>
-                        <path
-                            class="pip-ink pip-shaving pip-drift"
-                            d="M140 74 q6 -4 8 2 q-5 4 -8 -2 Z"
-                        />
-                    </g>
+                <g id="pip-eyes">
+                    <ellipse class="pip-eye" cx="64" cy="44" rx="2.7" ry="4" />
+                    <ellipse class="pip-eye" cx="80" cy="43" rx="2.7" ry="4" />
                 </g>
-
-                <!-- Shared standing body. The staple and eraser reuse this body;
-                each pose keeps its own arms and other moving parts. -->
-                <g id="pip-body-standing">
-                    <path
-                        class="pip-ink pip-hood"
-                        d="M43 86 C38 76 41 62 52 63 C55 68 65 68 68 63 C79 62 82 76 77 86 Q60 90 43 86 Z"
-                    />
-                    <circle class="pip-ink pip-paper" cx="60" cy="46" r="22" />
-                    <path class="pip-ink" d="M38 46 Q33 49 38 54" />
-                    <path class="pip-ink pip-brow" d="M47.5 44 Q52 40.5 56.5 43.5" />
-                    <path class="pip-ink pip-brow" d="M72.5 43 Q68 39.5 63.5 42.5" />
-                    <g class="pip-blink">
-                        <circle class="pip-eye" cx="52" cy="49" r="3.2" />
-                        <circle class="pip-eye" cx="68" cy="49" r="3.2" />
-                    </g>
-                    <path class="pip-ink" d="M60 52 Q63 56 59 57" />
-                    <path class="pip-ink" d="M52 60 Q60 65 68 59" />
-                    <path
-                        class="pip-hair"
-                        d="M42 34 C38 26 40 18 50 15 C60 11 72 14 77 22 C81 28 81 33 80 39 L77 44 Q76 34 73.5 37 Q70 24 67 30 Q64 22 60 32 Q57 22 53 30 Q49.5 21 46 31 Z"
-                    />
-                    <path class="pip-wisp" d="M64 12 q5 -3 9 0" />
-                    <path class="pip-wisp" d="M54 13.4 q3 -3 6 -1" />
-                    <path class="pip-wisp" d="M43 33 q-2 4 -1 7" />
-                    <path class="pip-ink" d="M48 66 C52 72 68 72 72 66" />
-                    <path class="pip-ink" d="M60 68 L60 77" />
-                    <path
-                        class="pip-ink pip-jacket"
-                        d="M44 81 Q60 74 76 81 L79 112 Q60 118 41 112 Z"
-                    />
-                    <path class="pip-ink" d="M53 78 Q60 85 67 78" />
-                    <path class="pip-cord" d="M55 83 q-2 5 -1 8" />
-                    <ellipse class="pip-aglet" cx="54" cy="93" rx="2" ry="2.8" />
-                    <path class="pip-cord" d="M65 83 q2 5 1 8" />
-                    <ellipse class="pip-aglet" cx="66" cy="93" rx="2" ry="2.8" />
-                    <path class="pip-ink" d="M48 100 Q60 106 72 100 L71 108 Q60 112 49 108 Z" />
-                    <path class="pip-ink" d="M52 115 Q48 129 49 145" />
-                    <path class="pip-ink" d="M69 115 Q73 129 72 145" />
-                    <path class="pip-ink pip-solid" d="M49 145 Q40 146 40 150 L51 150 Z" />
-                    <path class="pip-ink pip-solid" d="M72 145 Q81 146 81 150 L70 150 Z" />
+                <g id="pip-outfit">
+                    <path class="pip-hair" d="M50 42 Q44 32 49 24 L45 25 Q48 16 61 15 Q56 12 56 8 Q63 13 70 11 C88 6 95 15 94 22 Q99 21 101 17 Q100 31 84 30 L88 26 Q80 31 67 29 Q59 28 55 42 L54 47 Z" />
+                    <path class="pip-paper" d="M57 23 Q67 14 83 17 Q72 18 57 23" />
+                    <path class="pip-ink pip-solid" d="M53 108 L87 108 L86 143 L76 143 L69 122 L63 143 L53 143 Z" />
+                    <path class="pip-ink pip-paper" d="M53 141 L63 141 Q73 144 69 150 H51 Z M76 141 H86 Q98 145 95 150 H76 Z" />
+                    <path class="pip-wisp" d="M52 147 H68 M77 147 H94" />
+                    <path class="pip-ink pip-jacket" d="M55 76 Q61 73 69 79 Q75 72 85 76 L89 111 Q72 117 51 112 Z" />
+                    <path class="pip-ink" d="M53 69 Q66 73 69 80 Q74 73 86 68" />
+                    <path class="pip-cord" d="M63 82 l-2 10 M76 81 l2 8" />
+                    <path class="pip-wisp" d="M55 108 Q65 111 85 108 M80 104 l3 -3" />
                 </g>
-
-                <!-- Shared open hand. The fingers are drawn first, with the palm over
-                their join. Each caller supplies the placement transform. -->
-                <g id="pip-hand-open">
-                    <path
-                        class="pip-ink pip-paper"
-                        d="M101.3 55.7 L97.8 42.7 Q96.8 39.1 99.5 38.3 Q102.2 37.6 103.2 41.3 L106.7 54.3 Z"
-                    />
-                    <path
-                        class="pip-ink pip-paper"
-                        d="M106.7 54.1 L106.2 38.6 Q106.1 34.8 108.9 34.7 Q111.7 34.6 111.8 38.4 L112.3 53.9 Z"
-                    />
-                    <path
-                        class="pip-ink pip-paper"
-                        d="M112.3 54.3 L115.8 41.3 Q116.8 37.6 119.5 38.3 Q122.2 39.1 121.2 42.7 L117.7 55.7 Z"
-                    />
-                    <path
-                        class="pip-ink pip-paper"
-                        d="M108.8 59.4 L120.8 62.9 Q124.3 63.9 123.6 66.5 Q122.8 69.1 119.2 68.1 L107.2 64.6 Z"
-                    />
-                    <circle class="pip-ink pip-paper" cx="110" cy="57" r="8.4" />
+                <g id="pip-pocket">
+                    <path class="pip-ink pip-jacket" d="M55 76 Q46 78 43 92 Q42 98 51 104 L58 96 L54 91 L56 86" />
+                    <path class="pip-ink" d="M60 103 L65 96 H77 L82 103" />
+                    <path class="pip-ink pip-paper" d="M52 103 L58 97 Q62 97 64 100 L59 106 Z" />
+                    <path class="pip-ink pip-jacket" d="M56 109 L65 96 H77 L85 108" />
+                    <path class="pip-wisp" d="M58 109 Q70 111 84 108" />
                 </g>
-
-                <!-- Shared closed hand. Callers use an integer translate
-                so the hand keeps its drawn alignment. -->
-                <g id="pip-hand-closed">
-                    <path
-                        class="pip-ink pip-paper"
-                        d="M112 92 Q107 99 112 107 Q121 111 129 106 Q133 99 129 92 Q120 88 112 92 Z"
-                    />
-                    <path
-                        class="pip-ink pip-paper"
-                        d="M113 105 Q109 109 110 113 Q113 115.5 116 112.5 Q118 110 119 107 Z"
-                    />
+                <g id="pip-grip">
+                    <path d="M85 76 Q100 76 102 96 L93 103 L84 91" class="pip-jacket" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <g transform="translate(140 0) scale(-1 1)"><path d="M85 76 Q100 76 102 96 L93 103 L84 91" class="pip-jacket" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g>
+                </g>
+                <g id="pip-fingers">
+                    <path d="M96 94 Q93 84 89 87 L89 90 H83 Q78 92 82 95 Q79 99 83 101 Q84 105 93 103 L97 99Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.1" />
+                    <path d="M82 95 H87 M83 100 H87" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.5" />
+                    <g transform="translate(140 0) scale(-1 1)"><path d="M96 94 Q93 84 89 87 L89 90 H83 Q78 92 82 95 Q79 99 83 101 Q84 105 93 103 L97 99Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.1" /><path d="M82 95 H87 M83 100 H87" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.5" /></g>
+                </g>
+                <g id="pip-wave">
+                    <path class="pip-ink pip-jacket" d="M85 76 Q90 77 95 76 L103 62 L114 67 Q106 91 96 89 L86 87" />
+                    <g class="pip-salute"><g transform="translate(109 65) rotate(15) scale(-1 1)"> <path class="pip-ink pip-paper" d="M-4 0 C-5 -5 -8 -5 -8 -12 L-10 -18 C-11 -21 -8 -22 -7 -19 L-5 -14 L-6 -24 C-6 -27 -2.6 -27 -2.4 -24 L-1.5 -15 L-1 -27 C-1 -30 2.6 -30 2.6 -27 L2.5 -15 L4.6 -24 C5.4 -27 9 -26 8.3 -23 L6 -12 Q6 -8 8 -10 L12 -13 C15 -15 17 -12 14 -10 L9 -5 Q5 -2 4 0 Z" stroke-width="2.2" /> <path class="pip-wisp" d="M8 -10 Q3 -9 2 -4" stroke-width="1.6" /> </g></g>
+                    <path class="pip-ink" d="M101 66 L112 71" />
+                </g>
+                <g id="pip-pointing">
+                    <path class="pip-ink pip-jacket" d="M85 76 L94 81 L101 77 L106 87 Q96 95 91 92 L85 89" />
+                    <g transform="translate(103 82) rotate(-21)" stroke-width="2"> <path class="pip-ink pip-paper" d="M0 -4 C4 -5 5 -9 11 -8 L23 -8 C27 -8 27 -3.4 23 -3.4 L14 -3 Q18 -2 16 1 Q17 4 14 5 Q14 8 10 8 Q5 8 3 5 L0 4 Z" stroke-width="2.3" /> <path class="pip-wisp" d="M16 1 L12 1 M14 5 L11 5 M6 -4 Q8 -6 12 -3 Q13 0 10 0 L7 -1" stroke-width="1.65" /> </g>
+                    <path class="pip-ink" d="M98 79 L102 89" />
+                </g>
+                <g id="pip-raised">
+                    <path d="M85 76 L96 80 L101 61 L113 64 Q109 101 86 89" class="pip-jacket" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M103 63 Q96 58 99 52 L103 48 Q116 46 116 54 L112 65 Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M100 52 L107 55 Q108 59 102 58 M106 49 L105 52 M111 49 L110 53" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" />
+                </g>
+                <g id="pip-face-grin">
+                    <use href="#pip-head" />
+                    <path class="pip-ink" d="M58 38 Q62 34 66 36 M75 35 Q80 31 84 35" />
+                    <path class="pip-wisp" d="M72 45 Q79 50 72 51" />
+                    <path class="pip-wisp" d="M57 51 l1 -1 M62 52 l1 -1 M83 49 l1 -1" />
+                    <path class="pip-ink pip-solid" d="M62 56 Q72 59 82 53 Q75 69 62 56 Z" />
+                    <path class="pip-paper" d="M66 57 Q74 58 80 55 Q74 61 66 57" />
+                </g>
+                <g id="pip-face-smile">
+                    <use href="#pip-head" />
+                    <path class="pip-ink" d="M58 38 Q62 34 66 36 M75 35 Q80 31 84 35" />
+                    <path class="pip-wisp" d="M72 45 Q79 50 72 51" />
+                    <path class="pip-wisp" d="M57 51 l1 -1 M62 52 l1 -1 M83 49 l1 -1" />
+                    <path d="M64 56 Q73 63 80 55" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                </g>
+                <g id="pip-face-surprise">
+                    <use href="#pip-head" />
+                    <path class="pip-ink" d="M58 38 Q62 34 66 36 M75 35 Q80 31 84 35" />
+                    <path class="pip-wisp" d="M72 45 Q79 50 72 51" />
+                    <path class="pip-wisp" d="M57 51 l1 -1 M62 52 l1 -1 M83 49 l1 -1" />
+                    <circle cx="72" cy="58" r="3" class="pip-paper" stroke="currentColor" stroke-width="2.6" />
+                </g>
+                <g id="pip-face-yawn">
+                    <use href="#pip-head" />
+                    <path class="pip-ink" d="M58 38 Q62 34 66 36 M75 35 Q80 31 84 35" />
+                    <path d="M59 44 Q63 49 67 44 M75 44 Q79 49 83 44" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path class="pip-wisp" d="M72 45 Q79 50 72 51" />
+                    <path class="pip-wisp" d="M57 51 l1 -1 M62 52 l1 -1 M83 49 l1 -1" />
+                    <circle cx="72" cy="58" r="2.5" class="pip-paper" stroke="currentColor" stroke-width="2.6" />
+                </g>
+                <g id="pip-pose-welcome">
+                    <use href="#pip-face-grin" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-pocket" />
+                    <use href="#pip-wave" />
+                </g>
+                <g id="pip-pose-point">
+                    <use href="#pip-face-smile" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-pocket" />
+                    <use href="#pip-pointing" />
+                </g>
+                <g id="pip-pose-explain">
+                    <use href="#pip-face-surprise" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-pocket" />
+                    <use href="#pip-pointing" />
+                    <g><path d="M105 19 H136 V42 H118 L108 50 L110 42 H105Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /><path d="M111 27 H130 M111 34 H125" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g>
+                </g>
+                <g id="pip-pose-sketch">
+                    <use href="#pip-face-smile" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-grip" />
+                    <path d="M46 72 H94 V110 H46Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M55 99 L65 88 L73 94 L84 81" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="3" />
+                    <path d="M76 81 H84 V89" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <use href="#pip-fingers" />
+                </g>
+                <g id="pip-pose-ready">
+                    <use href="#pip-face-surprise" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-grip" />
+                    <path d="M46 78 H62 L68 84 H95 V109 H46Z" fill="#ffc22d" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M46 109 L43 87 H97 L94 109Z" fill="#ffdc78" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M96 94 Q93 84 89 87 L89 90 H83 Q78 92 82 95 Q79 99 83 101 Q84 105 93 103 L97 99Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.1" />
+                    <use href="#pip-fingers" />
+                </g>
+                <g id="pip-pose-catch">
+                    <use href="#pip-face-grin" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-grip" />
+                    <g transform="translate(55 65)"><path d="M0 0 H21 L30 9 V36 H0Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /><path d="M21 0 V9 H30 M6 16 H23 M6 22 H23 M6 28 H15" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" /></g>
+                    <path d="M46 78 H62 L68 84 H95 V109 H46Z" fill="#ffc22d" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M46 109 L43 87 H97 L94 109Z" fill="#ffdc78" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <use href="#pip-fingers" />
+                </g>
+                <g id="pip-pose-read">
+                    <use href="#pip-face-smile" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-grip" />
+                    <g transform="translate(55 73)"><path d="M0 0 H21 L30 9 V36 H0Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /><path d="M21 0 V9 H30 M6 16 H23 M6 22 H23 M6 28 H15" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" /></g>
+                    <use href="#pip-fingers" />
+                </g>
+                <g id="pip-pose-wait">
+                    <use href="#pip-face-smile" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-pocket" />
+                    <g transform="translate(140 0) scale(-1 1)"><path class="pip-ink pip-jacket" d="M55 76 Q46 78 43 92 Q42 98 51 104 L58 96 L54 91 L56 86" /> </g>
+                    <g transform="translate(140 0) scale(-1 1)"><path d="M52 103 L58 97 L63 100 L59 106Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g>
+                    <path d="M56 109 L65 96 H77 L85 108" class="pip-jacket" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <g class="clock"><circle cx="118" cy="46" r="15" class="pip-paper" stroke="currentColor" stroke-width="2.6" /><path d="M118 35 V46 L125 50" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g>
+                </g>
+                <g id="pip-pose-check">
+                    <use href="#pip-head" />
+                    <path class="pip-ink" d="M58 38 L66 35 M75 35 L83 38" />
+                    <path class="pip-wisp" d="M72 45 Q79 50 72 51" />
+                    <path class="pip-wisp" d="M57 51 l1 -1 M62 52 l1 -1 M83 49 l1 -1" />
+                    <path d="M67 58 Q71 56 77 58" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-grip" />
+                    <path d="M46 72 H94 V110 H46Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M70 76 L84 103 H56Z" fill="#ffc22d" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <text x="70" y="99" font-family="DejaVu Sans" font-weight="bold" font-size="18" fill="#211e1b" text-anchor="middle">!</text>
+                    <use href="#pip-fingers" />
+                </g>
+                <g id="pip-pose-inspect">
+                    <use href="#pip-face-surprise" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-pocket" />
+                    <path d="M85 76 Q100 76 102 96 L93 103 L84 91" class="pip-jacket" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M94 94 L111 61" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="6" />
+                    <circle cx="114" cy="51" r="16" fill="#caf0ff" stroke="currentColor" stroke-width="2.6" />
+                    <path d="M106 52 L111 57 L122 45" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M96 94 Q93 84 89 87 L89 90 H83 Q78 92 82 95 Q79 99 83 101 Q84 105 93 103 L97 99Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.1" />
+                    <path d="M82 95 H87 M83 100 H87" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.5" />
+                </g>
+                <g id="pip-pose-clean">
+                    <use href="#pip-face-grin" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-wave" />
+                    <use href="#pip-wave" transform="translate(140 0) scale(-1 1)" />
+                    <g><path d="M119 11 L122 20 L132 23 L122 26 L119 35 L116 26 L106 23 L116 20Z" fill="#ffc22d" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /><g transform="translate(140 0) scale(-1 1)"><path d="M119 11 L122 20 L132 23 L122 26 L119 35 L116 26 L106 23 L116 20Z" fill="#ffc22d" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g></g>
+                </g>
+                <g id="pip-pose-reset">
+                    <use href="#pip-face-smile" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-grip" />
+                    <path d="M46 72 H94 V110 H46Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M54 101 H85 M59 96 L72 78 L84 86 L73 100 H64Z" fill="#ff856c" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M65 87 L77 95" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <use href="#pip-fingers" />
+                </g>
+                <g id="pip-pose-stretch">
+                    <use href="#pip-face-yawn" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-raised" />
+                    <g transform="translate(140 0) scale(-1 1)"><path d="M85 76 L96 80 L101 61 L113 64 Q109 101 86 89" class="pip-jacket" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /><path d="M103 63 Q96 58 99 52 L103 48 Q116 46 116 54 L112 65 Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /><path d="M100 52 L107 55 Q108 59 102 58 M106 49 L105 52 M111 49 L110 53" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" /></g>
+                    <g><circle cx="118" cy="22" r="10" fill="#ffc22d" stroke="currentColor" stroke-width="2.6" /><path d="M118 6 V8 M102 22 H104 M132 22 H134 M118 36 V38" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g>
+                </g>
+                <g id="pip-pose-coffee">
+                    <use href="#pip-face-smile" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-grip" />
+                    <path d="M54 78 H84 V101 Q70 111 54 101Z" fill="#ffc22d" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M84 82 Q111 76 89 96 M63 74 Q59 71 63 68 M73 74 Q69 71 73 68" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" />
+                    <path d="M96 94 Q93 84 89 87 L89 90 H83 Q78 92 82 95 Q79 99 83 101 Q84 105 93 103 L97 99Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.1" />
+                    <use href="#pip-fingers" />
+                </g>
+                <g id="pip-pose-thumbs-up">
+                    <use href="#pip-face-grin" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-pocket" />
+                    <path d="M85 76 Q98 84 103 76 L108 87 Q96 97 85 88" class="pip-jacket" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M103 77 Q110 71 110 64 C117 61 115 70 114 72 L123 72 Q127 75 124 78 Q125 85 119 88 L107 87 Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M124 78 H119 M123 83 H119" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.7" />
+                </g>
+                <g id="pip-pose-flex">
+                    <use href="#pip-face-grin" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-raised" />
+                    <g transform="translate(140 0) scale(-1 1)"><path d="M85 76 L96 80 L101 61 L113 64 Q109 101 86 89" class="pip-jacket" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /><path d="M103 63 Q96 58 99 52 L103 48 Q116 46 116 54 L112 65 Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /><path d="M100 52 L107 55 Q108 59 102 58 M106 49 L105 52 M111 49 L110 53" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" /></g>
+                    <g><path d="M97 35 L108 24 L116 30 L133 12 M122 12 H133 V23" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g>
+                </g>
+                <g id="pip-pose-breather">
+                    <use href="#pip-face-surprise" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-pocket" />
+                    <g transform="translate(140 0) scale(-1 1)"><path class="pip-ink pip-jacket" d="M55 76 Q46 78 43 92 Q42 98 51 104 L58 96 L54 91 L56 86" /> </g>
+                    <g transform="translate(140 0) scale(-1 1)"><path d="M52 103 L58 97 L63 100 L59 106Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g>
+                    <path d="M56 109 L65 96 H77 L85 108" class="pip-jacket" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <g><path d="M108 30 Q92 51 108 51 Q124 51 108 30Z" fill="#82cdfa" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g>
+                </g>
+                <g id="pip-pose-discuss">
+                    <use href="#pip-face-smile" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-pocket" />
+                    <g transform="translate(140 0) scale(-1 1)"><path class="pip-ink pip-jacket" d="M55 76 Q46 78 43 92 Q42 98 51 104 L58 96 L54 91 L56 86" /> </g>
+                    <g transform="translate(140 0) scale(-1 1)"><path d="M52 103 L58 97 L63 100 L59 106Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g>
+                    <path d="M56 109 L65 96 H77 L85 108" class="pip-jacket" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <g><path d="M105 19 H136 V42 H118 L108 50 L110 42 H105Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /><path d="M111 27 H130 M111 34 H125" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g>
+                </g>
+                <g id="pip-pose-doze">
+                    <use href="#pip-face-yawn" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-pocket" />
+                    <g transform="translate(140 0) scale(-1 1)"><path class="pip-ink pip-jacket" d="M55 76 Q46 78 43 92 Q42 98 51 104 L58 96 L54 91 L56 86" /> </g>
+                    <g transform="translate(140 0) scale(-1 1)"><path d="M52 103 L58 97 L63 100 L59 106Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g>
+                    <path d="M56 109 L65 96 H77 L85 108" class="pip-jacket" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <g><text x="108" y="58" font-family="DejaVu Sans" font-weight="bold" font-size="12" fill="#211e1b" text-anchor="middle">z</text><text x="118" y="43" font-family="DejaVu Sans" font-weight="bold" font-size="16" fill="#211e1b" text-anchor="middle">z</text><text x="130" y="25" font-family="DejaVu Sans" font-weight="bold" font-size="19" fill="#211e1b" text-anchor="middle">Z</text></g>
+                </g>
+                <g id="pip-pose-high-five">
+                    <use href="#pip-face-grin" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-pocket" />
+                    <use href="#pip-wave" />
+                    <g><path d="M108 27 L104 20 M118 24 V15 M127 29 L133 23" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g>
+                </g>
+                <g id="pip-pose-trophy">
+                    <use href="#pip-face-grin" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-grip" />
+                    <path d="M55 77 Q36 73 59 92 M85 77 Q104 73 81 92 M70 90 V104 M61 105 H79" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M53 72 H87 Q86 93 70 93 Q54 93 53 72Z" fill="#ffc22d" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <text x="70" y="87" font-family="DejaVu Sans" font-weight="bold" font-size="14" fill="#211e1b" text-anchor="middle">★</text>
+                    <path d="M96 94 Q93 84 89 87 L89 90 H83 Q78 92 82 95 Q79 99 83 101 Q84 105 93 103 L97 99Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.1" />
+                    <use href="#pip-fingers" />
+                </g>
+                <g id="pip-pose-fist-pump">
+                    <use href="#pip-face-grin" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-pocket" />
+                    <use href="#pip-raised" />
+                    <g><path d="M119 11 L122 20 L132 23 L122 26 L119 35 L116 26 L106 23 L116 20Z" fill="#ffc22d" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /></g>
+                </g>
+                <g id="pip-pose-workbook">
+                    <use href="#pip-face-grin" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-grip" />
+                    <path d="M46 72 H94 V110 H46Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M53 79 H87 V103 H53Z" fill="#68d6a4" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M53 87 H87 M53 95 H87 M65 79 V103 M76 79 V103" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" />
+                    <use href="#pip-fingers" />
+                </g>
+                <g id="pip-pose-report">
+                    <use href="#pip-face-grin" />
+                    <use href="#pip-outfit" />
+                    <use href="#pip-grip" />
+                    <g transform="translate(51 69)"><path d="M0 0 H21 L30 9 V36 H0Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" /><path d="M21 0 V9 H30 M6 16 H23 M6 22 H23 M6 28 H15" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" /></g>
+                    <path d="M55 73 H85 V109 H55Z" class="pip-paper" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <path d="M57 85 H83 V99 H57Z" fill="#ff856c" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.6" />
+                    <text x="70" y="95" font-family="DejaVu Sans" font-weight="bold" font-size="8" fill="#211e1b" text-anchor="middle">PDF</text>
+                    <path d="M58 77 H64" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.8" />
+                    <use href="#pip-fingers" />
                 </g>
             </defs>
         </svg>
@@ -367,52 +436,16 @@
             >Upload a LinkedIn export to enable saving as PDF.</span
         >
 
-        <!-- Staple pose, shown after a PDF download. Animated parts are inline so .is-stapling can control them. The standing body comes from the shared definitions. -->
+        <!-- PDF completion -->
         <svg
             class="pip-staple"
             id="pdfStaple"
-            viewBox="0 0 190 160"
+            viewBox="0 0 140 160"
             aria-hidden="true"
             focusable="false"
             hidden
         >
-            <g filter="url(#pipWobble)">
-                <!-- Wrap each sheet so its alignment nudge does not change the
-                sheet's base coordinates. -->
-                <g class="pip-sheet pip-sheet-left">
-                    <rect class="pip-ink pip-paper" x="108" y="116" width="56" height="9" rx="2" />
-                </g>
-                <g class="pip-sheet pip-sheet-right">
-                    <rect class="pip-ink pip-paper" x="110" y="108" width="54" height="9" rx="2" />
-                </g>
-                <g class="pip-sheet pip-sheet-left">
-                    <rect class="pip-ink pip-paper" x="109" y="100" width="55" height="9" rx="2" />
-                </g>
-                <rect class="pip-ink pip-paper" x="116" y="94" width="44" height="8" rx="3" />
-                <g class="pip-jaw">
-                    <rect class="pip-ink pip-jacket" x="116" y="84" width="44" height="8" rx="3" />
-                    <path class="pip-ink" d="M119 92 L119 97" />
-                </g>
-                <!-- Three marks from the stapler. -->
-                <g class="pip-chk">
-                    <path class="pip-ink" d="M164 82 L170 77" />
-                    <path class="pip-ink" d="M166 90 L173 90" />
-                    <path class="pip-ink" d="M164 97 L170 101" />
-                </g>
-                <path
-                    class="pip-ink pip-paper pip-flutter"
-                    d="M152 98 q7 -4 9 2 q-6 4 -9 -2 Z"
-                />
-                <use href="#pip-body-standing" />
-                <!-- Resting arm. -->
-                <path class="pip-ink" d="M45 84 Q34 96 33 108" />
-                <circle class="pip-ink pip-paper" cx="32" cy="111" r="4" />
-                <!-- Pressing arm, drawn last so the hand covers the stapler. -->
-                <g class="pip-press">
-                    <path class="pip-ink" d="M76 84 Q102 76 128 78" />
-                    <use href="#pip-hand-closed" transform="translate(18 -22)" />
-                </g>
-            </g>
+            <g filter="url(#pipWobble)"><use href="#pip-pose-report" /><g class="pip-blink"><use href="#pip-eyes" /></g></g>
         </svg>
 
         <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
@@ -452,43 +485,11 @@
             meaning. -->
             <svg
                 class="tutorial-help-pip"
-                viewBox="26 4 74 76"
+                viewBox="33 3 101 92"
                 aria-hidden="true"
                 focusable="false"
             >
-                <g filter="url(#pipWobble)">
-                    <path
-                        class="pip-ink pip-hood"
-                        d="M42.5 72.4 C38 63.3 40.7 50.5 50.7 51.5 C53.5 56 62.5 56 65.3 51.5 C75.3 50.5 78 63.3 73.5 72.4 Q58 76 42.5 72.4 Z"
-                    />
-                    <path class="pip-cord" d="M53 62 q-1 3 0 5" />
-                    <ellipse class="pip-aglet" cx="53" cy="68.6" rx="1.8" ry="2.4" />
-                    <path class="pip-cord" d="M63 62 q1 3 0 5" />
-                    <ellipse class="pip-aglet" cx="63" cy="68.6" rx="1.8" ry="2.4" />
-                    <circle class="pip-ink pip-paper" cx="58" cy="36" r="20" />
-                    <path class="pip-ink pip-brow" d="M49 27 Q52 24.8 55 27" />
-                    <path class="pip-ink pip-brow" d="M67 27 Q64 24.8 61 27" />
-                    <g class="pip-blink">
-                        <circle class="pip-ink pip-paper" cx="51.5" cy="35" r="4.2" />
-                        <circle class="pip-ink pip-paper" cx="64.5" cy="35" r="4.2" />
-                        <circle class="pip-eye" cx="52.3" cy="34.3" r="2.2" />
-                        <circle class="pip-eye" cx="65.3" cy="34.3" r="2.2" />
-                    </g>
-                    <ellipse class="pip-ink pip-solid" cx="58" cy="46" rx="3.2" ry="4.2" />
-                    <path class="pip-ink" d="M47.1 54.2 C50.7 59.6 65.3 59.6 68.9 54.2" />
-                    <path
-                        class="pip-hair"
-                        d="M46 26 C43 20 45 13 53 11 C61 9 70 11 74 17 C77 21 77 25 76.5 29 L74 33 Q73 24 71 27.5 Q68 16 65.5 20.5 Q63 15 60 22 Q57.5 16 54.5 22 Q52 16 49 22 Z"
-                    />
-                    <path class="pip-wisp" d="M69 12 q4 -2 7 1" />
-                    <path class="pip-wisp" d="M57 10 q3 -2 5 -0.5" />
-                    <path class="pip-wisp" d="M47 25 q-1.5 3 -0.8 5" />
-                    <path
-                        class="pip-ink tutorial-help-mark"
-                        d="M83 15.5 C83 9 88 7.2 91.5 8.8 C95.5 10.6 95.6 15.8 92 18 C89.6 19.6 88.8 21 88.9 23.4"
-                    />
-                    <circle class="tutorial-help-dot" cx="88.9" cy="28.2" r="2" />
-                </g>
+                <g filter="url(#pipWobble)"><use href="#pip-pose-welcome" /><g class="pip-blink"><use href="#pip-eyes" /></g></g>
             </svg>
         </button>
 
@@ -534,105 +535,15 @@
                                 aria-hidden="true"
                                 focusable="false"
                             >
-                                <g filter="url(#pipWobble)">
-                                    <g class="pip-bob">
-                                        <path
-                                            class="pip-ink pip-hood"
-                                            d="M53 86 C48 76 51 62 62 63 C65 68 75 68 78 63 C89 62 92 76 87 86 Q70 90 53 86 Z"
-                                        />
-                                        <circle class="pip-ink pip-paper" cx="70" cy="46" r="22" />
-                                        <path class="pip-ink" d="M48 46 Q43 49 48 54" />
-                                        <path class="pip-ink" d="M92 46 Q97 49 92 54" />
-                                        <path
-                                            class="pip-ink pip-brow"
-                                            d="M57.5 39 Q62 35.5 66.5 38.5"
-                                        />
-                                        <path
-                                            class="pip-ink pip-brow"
-                                            d="M82.5 38 Q78 34.5 73.5 37.5"
-                                        />
-                                        <g class="pip-blink">
-                                            <!-- The gaze transform is separate from the blink transform. -->
-                                            <g class="pip-gaze">
-                                                <circle
-                                                    class="pip-eye"
-                                                    cx="62"
-                                                    cy="44"
-                                                    r="3.6"
-                                                />
-                                                <circle
-                                                    class="pip-eye"
-                                                    cx="78"
-                                                    cy="44"
-                                                    r="3.6"
-                                                />
-                                            </g>
-                                        </g>
-                                        <path class="pip-ink" d="M70 47 Q73 51 69 52" />
-                                        <path
-                                            class="pip-ink pip-solid pip-mouth"
-                                            d="M60 55 Q70 69 80 55 Q70 61 60 55 Z"
-                                        />
-                                        <g class="pip-flick">
-                                            <path
-                                                class="pip-hair"
-                                                d="M52 34 C48 26 50 18 60 15 C70 11 82 14 87 22 C91 28 91 33 90 39 L87 44 Q86 34 83.5 37 Q80 24 77 30 Q74 22 70 32 Q67 22 63 30 Q59.5 21 56 31 Z"
-                                            />
-                                            <path class="pip-wisp" d="M74 12 q5 -3 9 0" />
-                                            <path class="pip-wisp" d="M64 13.4 q3 -3 6 -1" />
-                                            <path class="pip-wisp" d="M53 33 q-2 4 -1 7" />
-                                        </g>
-                                        <path class="pip-ink" d="M58 66 C62 72 78 72 82 66" />
-                                        <path class="pip-ink" d="M70 68 L70 77" />
-                                        <path
-                                            class="pip-ink pip-jacket"
-                                            d="M54 81 Q70 74 86 81 L89 112 Q70 118 51 112 Z"
-                                        />
-                                        <path class="pip-ink" d="M63 78 Q70 85 77 78" />
-                                        <path class="pip-cord" d="M65 83 q-2 5 -1 8" />
-                                        <ellipse
-                                            class="pip-aglet"
-                                            cx="64"
-                                            cy="93"
-                                            rx="2"
-                                            ry="2.8"
-                                        />
-                                        <path class="pip-cord" d="M75 83 q2 5 1 8" />
-                                        <ellipse
-                                            class="pip-aglet"
-                                            cx="76"
-                                            cy="93"
-                                            rx="2"
-                                            ry="2.8"
-                                        />
-                                        <path
-                                            class="pip-ink"
-                                            d="M58 100 Q70 106 82 100 L81 108 Q70 112 59 108 Z"
-                                        />
-                                        <path class="pip-ink" d="M55 84 Q44 96 43 108" />
-                                        <circle
-                                            class="pip-ink pip-paper"
-                                            cx="42"
-                                            cy="111"
-                                            r="4"
-                                        />
-                                        <!-- Open palm. The wrapper carries the wave transform. The hand is shared with other uses. -->
-                                        <g class="pip-wave">
-                                            <path class="pip-ink" d="M85 84 Q101 79 106 65" />
-                                            <use href="#pip-hand-open" />
-                                        </g>
-                                        <path class="pip-ink" d="M62 115 Q58 129 59 145" />
-                                        <path class="pip-ink" d="M79 115 Q83 129 82 145" />
-                                        <path
-                                            class="pip-ink pip-solid"
-                                            d="M59 145 Q50 146 50 150 L61 150 Z"
-                                        />
-                                        <path
-                                            class="pip-ink pip-solid"
-                                            d="M82 145 Q91 146 91 150 L80 150 Z"
-                                        />
-                                    </g>
-                                </g>
+                                <g filter="url(#pipWobble)"><g class="pip-bob"><use href="#pip-head" />
+                                <path class="pip-ink" d="M58 38 Q62 34 66 36 M75 35 Q80 31 84 35" />
+                                <path class="pip-wisp" d="M72 45 Q79 50 72 51" />
+                                <path class="pip-wisp" d="M57 51 l1 -1 M62 52 l1 -1 M83 49 l1 -1" />
+                                <g class="pip-mouth"><path class="pip-ink pip-solid" d="M62 56 Q72 59 82 53 Q75 69 62 56 Z" />
+                                <path class="pip-paper" d="M66 57 Q74 58 80 55 Q74 61 66 57" /></g>
+                                <use href="#pip-outfit" />
+                                <use href="#pip-pocket" />
+                                <use href="#pip-wave" /><g class="pip-gaze"><g class="pip-blink"><use href="#pip-eyes" /></g></g></g></g>
                             </svg>
                         </div>
                         <p class="subtitle">Clean and analyze your LinkedIn data exports</p>
@@ -725,152 +636,17 @@
                             <div class="drop-zone-hover">
                                 <p>Release to upload</p>
                             </div>
-                            <!-- Upload catcher pose. data-pose selects the ready or
-                            catch drawing. The bodies and arms stay inline; only the
-                            open hands reuse a shared definition. -->
+                            <!-- The drop zone switches between ready and catch. -->
                             <svg
                                 class="pip-catcher"
                                 id="uploadCatcher"
                                 data-pose="ready"
-                                viewBox="20 4 100 120"
+                                viewBox="0 3 140 112"
                                 aria-hidden="true"
                                 focusable="false"
                                 hidden
                             >
-                                <g filter="url(#pipWobble)">
-                                    <g class="pip-catch-body">
-                                        <path
-                                            class="pip-ink pip-hood"
-                                            d="M53 86 C48 76 51 62 62 63 C65 68 75 68 78 63 C89 62 92 76 87 86 Q70 90 53 86 Z"
-                                        />
-                                        <circle class="pip-ink pip-paper" cx="70" cy="46" r="22" />
-                                        <path class="pip-ink" d="M48 46 Q43 49 48 54" />
-                                        <path class="pip-ink" d="M92 46 Q97 49 92 54" />
-                                        <!-- Raised brows and open eyes show that Pip is
-                                        watching the file. -->
-                                        <path
-                                            class="pip-ink pip-brow"
-                                            d="M57.5 37.5 Q62 33.8 66.5 37"
-                                        />
-                                        <path
-                                            class="pip-ink pip-brow"
-                                            d="M82.5 36.5 Q78 32.8 73.5 36"
-                                        />
-                                        <g class="pip-blink">
-                                            <circle
-                                                class="pip-ink pip-paper"
-                                                cx="62"
-                                                cy="44"
-                                                r="5"
-                                            />
-                                            <circle
-                                                class="pip-ink pip-paper"
-                                                cx="78"
-                                                cy="44"
-                                                r="5"
-                                            />
-                                            <circle class="pip-eye" cx="62.6" cy="42.8" r="2.4" />
-                                            <circle class="pip-eye" cx="78.6" cy="42.8" r="2.4" />
-                                        </g>
-                                        <path class="pip-ink" d="M70 49 Q73 53 69 54" />
-                                        <path
-                                            class="pip-hair"
-                                            d="M52 34 C48 26 50 18 60 15 C70 11 82 14 87 22 C91 28 91 33 90 39 L87 44 Q86 34 83.5 37 Q80 24 77 30 Q74 22 70 32 Q67 22 63 30 Q59.5 21 56 31 Z"
-                                        />
-                                        <path class="pip-wisp" d="M74 12 q5 -3 9 0" />
-                                        <path class="pip-wisp" d="M64 13.4 q3 -3 6 -1" />
-                                        <path class="pip-wisp" d="M53 33 q-2 4 -1 7" />
-                                        <path class="pip-ink" d="M58 66 C62 72 78 72 82 66" />
-                                        <path class="pip-ink" d="M70 68 L70 77" />
-                                        <path
-                                            class="pip-ink pip-jacket"
-                                            d="M54 81 Q70 74 86 81 L89 112 Q70 118 51 112 Z"
-                                        />
-                                        <path class="pip-ink" d="M63 78 Q70 85 77 78" />
-                                        <path class="pip-cord" d="M65 83 q-2 5 -1 8" />
-                                        <ellipse
-                                            class="pip-aglet"
-                                            cx="64"
-                                            cy="93"
-                                            rx="2"
-                                            ry="2.8"
-                                        />
-                                        <path class="pip-cord" d="M75 83 q2 5 1 8" />
-                                        <ellipse
-                                            class="pip-aglet"
-                                            cx="76"
-                                            cy="93"
-                                            rx="2"
-                                            ry="2.8"
-                                        />
-                                        <path
-                                            class="pip-ink"
-                                            d="M58 100 Q70 106 82 100 L81 108 Q70 112 59 108 Z"
-                                        />
-                                        <!-- Raised arms and open hands for the catch
-                                        pose. The far hand is mirrored so both thumbs point
-                                        outward. -->
-                                        <g class="pip-catch-pose" data-pose="ready">
-                                            <ellipse
-                                                class="pip-ink pip-solid"
-                                                cx="70"
-                                                cy="59"
-                                                rx="4.4"
-                                                ry="4.6"
-                                            />
-                                            <path class="pip-ink" d="M56 83 Q44 74 38 59" />
-                                            <path class="pip-ink" d="M84 83 Q96 74 102 59" />
-                                            <use
-                                                href="#pip-hand-open"
-                                                transform="translate(35 52) scale(-1 1) rotate(20) translate(-110 -57)"
-                                            />
-                                            <use
-                                                href="#pip-hand-open"
-                                                transform="translate(105 52) rotate(20) translate(-110 -57)"
-                                            />
-                                        </g>
-                                        <!-- Caught pose. The arms are drawn before the page
-                                        and the hands after it, so the hands sit on
-                                        the near edge. -->
-                                        <g class="pip-catch-pose" data-pose="catch">
-                                            <path
-                                                class="pip-ink pip-solid"
-                                                d="M60 55 Q70 69 80 55 Q70 61 60 55 Z"
-                                            />
-                                            <path class="pip-ink" d="M55 84 Q47 96 55 102" />
-                                            <path class="pip-ink" d="M85 84 Q93 96 85 102" />
-                                            <g transform="rotate(-8 70 92)">
-                                                <path
-                                                    class="pip-ink pip-paper"
-                                                    d="M54 72 L86 72 L86 112 L54 112 Z"
-                                                />
-                                                <path class="pip-ink" d="M78 72 L86 80" />
-                                            </g>
-                                            <path
-                                                class="pip-ink pip-paper"
-                                                d="M57.98 103.98 L64.98 96.98 Q67.2 94.8 65.2 92.8 Q63.2 90.8 61.02 93.02 L54.02 100.02 Z"
-                                            />
-                                            <circle
-                                                class="pip-ink pip-paper"
-                                                cx="55"
-                                                cy="104"
-                                                r="6.2"
-                                            />
-                                            <path
-                                                class="pip-ink pip-paper"
-                                                d="M82.02 103.98 L75.02 96.98 Q72.8 94.8 74.8 92.8 Q76.8 90.8 78.98 93.02 L85.98 100.02 Z"
-                                            />
-                                            <circle
-                                                class="pip-ink pip-paper"
-                                                cx="85"
-                                                cy="104"
-                                                r="6.2"
-                                            />
-                                        </g>
-                                        <path class="pip-ink" d="M62 115 Q58 129 59 145" />
-                                        <path class="pip-ink" d="M79 115 Q83 129 82 145" />
-                                    </g>
-                                </g>
+                                <g filter="url(#pipWobble)"><g class="pip-catch-body"><g class="pip-catch-pose" data-pose="ready"><use href="#pip-pose-ready" /></g><g class="pip-catch-pose" data-pose="catch"><use href="#pip-pose-catch" /></g><g class="pip-blink"><use href="#pip-eyes" /></g></g></g>
                             </svg>
                         </div>
 
@@ -933,128 +709,16 @@
                                 >
                                     Clear data
                                 </button>
-                                <!-- Eraser pose. Inline so .is-erasing can
-                                control the wipe and dust animations. Reuses the
-                                standing body; the arms are local to this
-                                drawing. -->
+                                <!-- Show the eraser after clearing local data. -->
                                 <svg
                                     class="pip-eraser"
                                     id="clearEraser"
-                                    viewBox="0 0 210 160"
+                                    viewBox="0 0 140 160"
                                     aria-hidden="true"
                                     focusable="false"
                                     hidden
                                 >
-                                    <g filter="url(#pipWobble)">
-                                        <rect
-                                            class="pip-ink pip-paper"
-                                            x="96"
-                                            y="94"
-                                            width="100"
-                                            height="46"
-                                            rx="3"
-                                        />
-                                        <path
-                                            class="pip-ink pip-erase-mark"
-                                            d="M106 108 Q128 102 150 110 T186 106"
-                                        />
-                                        <path
-                                            class="pip-ink pip-erase-mark pip-erase-mark-2"
-                                            d="M106 124 Q130 118 152 125"
-                                        />
-                                        <!-- Temporary eraser crumbs. -->
-                                        <ellipse
-                                            class="pip-shaving pip-crumb"
-                                            cx="126"
-                                            cy="122"
-                                            rx="2.4"
-                                            ry="1.7"
-                                        />
-                                        <ellipse
-                                            class="pip-shaving pip-crumb pip-crumb-2"
-                                            cx="142"
-                                            cy="128"
-                                            rx="2.2"
-                                            ry="1.6"
-                                        />
-                                        <ellipse
-                                            class="pip-shaving pip-crumb pip-crumb-3"
-                                            cx="157"
-                                            cy="121"
-                                            rx="2.6"
-                                            ry="1.8"
-                                        />
-                                        <ellipse
-                                            class="pip-shaving pip-crumb pip-crumb-4"
-                                            cx="171"
-                                            cy="128"
-                                            rx="2.2"
-                                            ry="1.6"
-                                        />
-                                        <use href="#pip-body-standing" />
-                                        <!-- Resting and scrubbing arms for the erase
-                                        pose. -->
-                                        <g class="pip-erase">
-                                            <path class="pip-ink" d="M45 84 Q34 96 33 108" />
-                                            <circle
-                                                class="pip-ink pip-paper"
-                                                cx="32"
-                                                cy="111"
-                                                r="4"
-                                            />
-                                            <g class="pip-scrub">
-                                                <path class="pip-ink" d="M76 84 Q98 88 114 98" />
-                                                <rect
-                                                    class="pip-ink pip-pencil"
-                                                    x="118"
-                                                    y="104"
-                                                    width="28"
-                                                    height="13"
-                                                    rx="2.5"
-                                                    transform="rotate(-5 132 110)"
-                                                />
-                                                <use href="#pip-hand-closed" />
-                                            </g>
-                                        </g>
-                                        <!-- Arms for the completed erase pose. -->
-                                        <g class="pip-dust">
-                                            <!-- The far forearm is behind the body,
-                                            so it does not cross the jacket. -->
-                                            <path class="pip-ink" d="M78 106 Q84 111 89 113" />
-                                            <use
-                                                href="#pip-hand-closed"
-                                                transform="translate(-20 17)"
-                                            />
-                                            <path class="pip-ink" d="M76 84 Q90 86 100 90" />
-                                            <g class="pip-pat">
-                                                <use
-                                                    href="#pip-hand-closed"
-                                                    transform="translate(-5 -7)"
-                                                />
-                                            </g>
-                                            <ellipse
-                                                class="pip-shaving pip-puff"
-                                                cx="134"
-                                                cy="84"
-                                                rx="2.4"
-                                                ry="1.7"
-                                            />
-                                            <ellipse
-                                                class="pip-shaving pip-puff pip-puff-2"
-                                                cx="140"
-                                                cy="95"
-                                                rx="2.1"
-                                                ry="1.5"
-                                            />
-                                            <ellipse
-                                                class="pip-shaving pip-puff pip-puff-3"
-                                                cx="128"
-                                                cy="75"
-                                                rx="2.6"
-                                                ry="1.8"
-                                            />
-                                        </g>
-                                    </g>
+                                    <g filter="url(#pipWobble)"><use href="#pip-pose-reset" /><g class="pip-blink"><use href="#pip-eyes" /></g></g>
                                 </svg>
                             </div>
                         </div>
@@ -1289,79 +953,11 @@
                         explains why there is nothing to clean. -->
                         <svg
                             class="pip-peeker"
-                            viewBox="0 0 118 76"
+                            viewBox="0 3 140 112"
                             aria-hidden="true"
                             focusable="false"
                         >
-                            <g filter="url(#pipWobble)">
-                                <g class="pip-peek">
-                                    <path
-                                        class="pip-ink pip-hood"
-                                        d="M42.5 72.4 C38 63.3 40.7 50.5 50.7 51.5 C53.5 56 62.5 56 65.3 51.5 C75.3 50.5 78 63.3 73.5 72.4 Q58 76 42.5 72.4 Z"
-                                    />
-                                    <path class="pip-cord" d="M53 62 q-1 3 0 5" />
-                                    <ellipse
-                                        class="pip-aglet"
-                                        cx="53"
-                                        cy="68.6"
-                                        rx="1.8"
-                                        ry="2.4"
-                                    />
-                                    <path class="pip-cord" d="M63 62 q1 3 0 5" />
-                                    <ellipse
-                                        class="pip-aglet"
-                                        cx="63"
-                                        cy="68.6"
-                                        rx="1.8"
-                                        ry="2.4"
-                                    />
-                                    <circle class="pip-ink pip-paper" cx="58" cy="36" r="20" />
-                                    <path class="pip-ink pip-brow" d="M49 27 Q52 24.8 55 27" />
-                                    <path class="pip-ink pip-brow" d="M67 27 Q64 24.8 61 27" />
-                                    <g class="pip-blink">
-                                        <circle
-                                            class="pip-ink pip-paper"
-                                            cx="51.5"
-                                            cy="35"
-                                            r="4.2"
-                                        />
-                                        <circle
-                                            class="pip-ink pip-paper"
-                                            cx="64.5"
-                                            cy="35"
-                                            r="4.2"
-                                        />
-                                        <circle class="pip-eye" cx="52.3" cy="34.3" r="2.2" />
-                                        <circle class="pip-eye" cx="65.3" cy="34.3" r="2.2" />
-                                    </g>
-                                    <ellipse
-                                        class="pip-ink pip-solid"
-                                        cx="58"
-                                        cy="46"
-                                        rx="3.2"
-                                        ry="4.2"
-                                    />
-                                    <path
-                                        class="pip-ink"
-                                        d="M47.1 54.2 C50.7 59.6 65.3 59.6 68.9 54.2"
-                                    />
-                                    <path
-                                        class="pip-hair"
-                                        d="M46 26 C43 20 45 13 53 11 C61 9 70 11 74 17 C77 21 77 25 76.5 29 L74 33 Q73 24 71 27.5 Q68 16 65.5 20.5 Q63 15 60 22 Q57.5 16 54.5 22 Q52 16 49 22 Z"
-                                    />
-                                    <path class="pip-wisp" d="M69 12 q4 -2 7 1" />
-                                    <path class="pip-wisp" d="M57 10 q3 -2 5 -0.5" />
-                                    <path class="pip-wisp" d="M47 25 q-1.5 3 -0.8 5" />
-                                    <path
-                                        class="pip-ink pip-paper"
-                                        d="M30 66 q-1 -9 7 -9 q8 0 7 9 Z"
-                                    />
-                                    <path
-                                        class="pip-ink pip-paper"
-                                        d="M74 66 q-1 -9 7 -9 q8 0 7 9 Z"
-                                    />
-                                </g>
-                            </g>
+                            <g filter="url(#pipWobble)"><use href="#pip-pose-read" /><g class="pip-blink"><use href="#pip-eyes" /></g></g>
                         </svg>
                         <h2>No files loaded</h2>
                         <p>Upload LinkedIn CSV files on the Home page.</p>
@@ -1512,8 +1108,7 @@
                                     </svg>
                                     Download Clean CSV
                                 </button>
-                                <!-- Show the celebratory fist pump after an export
-                                completes, then hide it again. -->
+                                <!-- Download confirmation for Excel and CSV. -->
                                 <svg
                                     class="pip-cheer"
                                     id="cleanCheer"
@@ -1522,140 +1117,7 @@
                                     focusable="false"
                                     hidden
                                 >
-                                    <g filter="url(#pipWobble)">
-                                        <g class="pip-jump">
-                                            <g class="pip-bob">
-                                                <path
-                                                    class="pip-ink pip-hood"
-                                                    d="M53 86 C48 76 51 62 62 63 C65 68 75 68 78 63 C89 62 92 76 87 86 Q70 90 53 86 Z"
-                                                />
-                                                <circle
-                                                    class="pip-ink pip-paper"
-                                                    cx="70"
-                                                    cy="46"
-                                                    r="22"
-                                                />
-                                                <path
-                                                    class="pip-ink pip-brow"
-                                                    d="M57.5 39 Q62 35.5 66.5 38.5"
-                                                />
-                                                <path
-                                                    class="pip-ink pip-brow"
-                                                    d="M82.5 38 Q78 34.5 73.5 37.5"
-                                                />
-                                                <g class="pip-blink">
-                                                    <circle
-                                                        class="pip-eye"
-                                                        cx="62"
-                                                        cy="44"
-                                                        r="3.5"
-                                                    />
-                                                    <circle
-                                                        class="pip-eye"
-                                                        cx="78"
-                                                        cy="44"
-                                                        r="3.5"
-                                                    />
-                                                </g>
-                                                <path
-                                                    class="pip-ink pip-solid"
-                                                    d="M61 56 Q70 68 79 56 Q70 61 61 56 Z"
-                                                />
-                                                <g class="pip-flick">
-                                                    <path
-                                                        class="pip-hair"
-                                                        d="M52 34 C48 26 50 18 60 15 C70 11 82 14 87 22 C91 28 91 33 90 39 L87 44 Q86 34 83.5 37 Q80 24 77 30 Q74 22 70 32 Q67 22 63 30 Q59.5 21 56 31 Z"
-                                                    />
-                                                    <path
-                                                        class="pip-wisp"
-                                                        d="M74 12 q5 -3 9 0"
-                                                    />
-                                                    <path
-                                                        class="pip-wisp"
-                                                        d="M64 13.4 q3 -3 6 -1"
-                                                    />
-                                                    <path
-                                                        class="pip-wisp"
-                                                        d="M53 33 q-2 4 -1 7"
-                                                    />
-                                                </g>
-                                                <path
-                                                    class="pip-ink"
-                                                    d="M58 66 C62 72 78 72 82 66"
-                                                />
-                                                <path class="pip-ink" d="M70 68 L70 77" />
-                                                <path
-                                                    class="pip-ink pip-jacket"
-                                                    d="M54 81 Q70 74 86 81 L89 112 Q70 118 51 112 Z"
-                                                />
-                                                <path
-                                                    class="pip-ink"
-                                                    d="M63 78 Q70 85 77 78"
-                                                />
-                                                <path
-                                                    class="pip-cord"
-                                                    d="M65 83 q-2 5 -1 8"
-                                                />
-                                                <ellipse
-                                                    class="pip-aglet"
-                                                    cx="64"
-                                                    cy="93"
-                                                    rx="2"
-                                                    ry="2.8"
-                                                />
-                                                <path class="pip-cord" d="M75 83 q2 5 1 8" />
-                                                <ellipse
-                                                    class="pip-aglet"
-                                                    cx="76"
-                                                    cy="93"
-                                                    rx="2"
-                                                    ry="2.8"
-                                                />
-                                                <path
-                                                    class="pip-ink"
-                                                    d="M58 100 Q70 106 82 100 L81 108 Q70 112 59 108 Z"
-                                                />
-                                                <path
-                                                    class="pip-ink"
-                                                    d="M55 84 Q44 96 43 108"
-                                                />
-                                                <circle
-                                                    class="pip-ink pip-paper"
-                                                    cx="42"
-                                                    cy="111"
-                                                    r="4"
-                                                />
-                                                <!-- Three knuckle bumps on the
-                                                outer edge of the closed fist. -->
-                                                <g class="pip-arm">
-                                                    <path
-                                                        class="pip-ink"
-                                                        d="M85 84 Q97 94 98 106"
-                                                    />
-                                                    <path
-                                                        class="pip-ink pip-paper"
-                                                        d="M99.1 104.2 Q102.2 102.5 102.6 106 Q105.9 107.2 103.5 109.8 Q104.9 113.1 101.3 113.1 A4.8 4.8 0 1 1 99.1 104.2 Z"
-                                                    />
-                                                </g>
-                                                <path
-                                                    class="pip-ink"
-                                                    d="M62 115 Q58 129 59 145"
-                                                />
-                                                <path
-                                                    class="pip-ink"
-                                                    d="M79 115 Q83 129 82 145"
-                                                />
-                                                <path
-                                                    class="pip-ink pip-solid"
-                                                    d="M59 145 Q50 146 50 150 L61 150 Z"
-                                                />
-                                                <path
-                                                    class="pip-ink pip-solid"
-                                                    d="M82 145 Q91 146 91 150 L80 150 Z"
-                                                />
-                                            </g>
-                                        </g>
-                                    </g>
+                                    <g class="pip-jump" filter="url(#pipWobble)"><use href="#pip-pose-clean" /><g class="pip-blink"><use href="#pip-eyes" /></g></g>
                                 </svg>
                             </div>
                         </div>
@@ -1688,108 +1150,14 @@
                                 />
                             </svg>
                             <p id="cleanErrorText"></p>
-                            <!-- Decorative error-state drawing. The note stays still
-                            so it remains readable while Pip moves. -->
+                            <!-- File validation warning -->
                             <svg
                                 class="pip-alarm"
                                 viewBox="0 0 140 160"
                                 aria-hidden="true"
                                 focusable="false"
                             >
-                                <g filter="url(#pipWobble)">
-                                    <g class="pip-tremble">
-                                        <path
-                                            class="pip-ink pip-hood"
-                                            d="M53 86 C48 76 51 62 62 63 C65 68 75 68 78 63 C89 62 92 76 87 86 Q70 90 53 86 Z"
-                                        />
-                                        <circle class="pip-ink pip-paper" cx="70" cy="46" r="22" />
-                                        <path class="pip-ink pip-brow" d="M56 39 Q61 34 67 33" />
-                                        <path class="pip-ink pip-brow" d="M84 39 Q79 34 73 33" />
-                                        <circle
-                                            class="pip-ink pip-paper"
-                                            cx="62"
-                                            cy="46.5"
-                                            r="5"
-                                        />
-                                        <circle
-                                            class="pip-ink pip-paper"
-                                            cx="78"
-                                            cy="46.5"
-                                            r="5"
-                                        />
-                                        <circle class="pip-eye" cx="63" cy="45.8" r="2.6" />
-                                        <circle class="pip-eye" cx="79" cy="45.8" r="2.6" />
-                                        <path class="pip-ink" d="M70 51 Q73 55 69 56" />
-                                        <path
-                                            class="pip-ink pip-paper"
-                                            d="M60 60 L81 60 L81 66 L60 66 Z"
-                                        />
-                                        <path class="pip-ink" d="M67 60 L67 66" />
-                                        <path class="pip-ink" d="M74 60 L74 66" />
-                                        <path
-                                            class="pip-hair"
-                                            d="M52 34 C48 26 50 18 60 15 C70 11 82 14 87 22 C91 28 91 33 90 39 L87 44 Q86 34 83.5 37 Q80 24 77 30 Q74 22 70 32 Q67 22 63 30 Q59.5 21 56 31 Z"
-                                        />
-                                        <path class="pip-wisp" d="M74 12 q5 -3 9 0" />
-                                        <path class="pip-wisp" d="M64 13.4 q3 -3 6 -1" />
-                                        <path class="pip-wisp" d="M53 33 q-2 4 -1 7" />
-                                        <path class="pip-ink" d="M58 66 C62 72 78 72 82 66" />
-                                        <path class="pip-ink" d="M70 68 L70 77" />
-                                        <path
-                                            class="pip-ink pip-jacket"
-                                            d="M54 81 Q70 74 86 81 L89 112 Q70 118 51 112 Z"
-                                        />
-                                        <path class="pip-ink" d="M63 78 Q70 85 77 78" />
-                                        <path class="pip-cord" d="M65 83 q-2 5 -1 8" />
-                                        <ellipse
-                                            class="pip-aglet"
-                                            cx="64"
-                                            cy="93"
-                                            rx="2"
-                                            ry="2.8"
-                                        />
-                                        <path class="pip-cord" d="M75 83 q2 5 1 8" />
-                                        <ellipse
-                                            class="pip-aglet"
-                                            cx="76"
-                                            cy="93"
-                                            rx="2"
-                                            ry="2.8"
-                                        />
-                                        <path
-                                            class="pip-ink"
-                                            d="M58 100 Q70 106 82 100 L81 108 Q70 112 59 108 Z"
-                                        />
-                                        <path class="pip-ink" d="M55 84 Q42 76 47 62" />
-                                        <circle
-                                            class="pip-ink pip-paper"
-                                            cx="50"
-                                            cy="58"
-                                            r="4.6"
-                                        />
-                                        <path class="pip-ink" d="M85 84 Q98 76 93 62" />
-                                        <circle
-                                            class="pip-ink pip-paper"
-                                            cx="90"
-                                            cy="58"
-                                            r="4.6"
-                                        />
-                                        <path class="pip-ink" d="M60 115 L54 144" />
-                                        <path class="pip-ink" d="M81 115 L88 144" />
-                                        <path
-                                            class="pip-ink pip-solid"
-                                            d="M54 144 Q45 145 45 149 L56 149 Z"
-                                        />
-                                        <path
-                                            class="pip-ink pip-solid"
-                                            d="M88 144 Q97 145 97 149 L86 149 Z"
-                                        />
-                                    </g>
-                                    <path
-                                        class="pip-drop pip-sweat"
-                                        d="M104 30 q4 -8 8 0 q0 6 -4 6 q-4 0 -4 -6 Z"
-                                    />
-                                </g>
+                                <g filter="url(#pipWobble)"><use href="#pip-pose-check" /><g class="pip-blink"><use href="#pip-eyes" /></g></g>
                             </svg>
                         </div>
                     </div>
@@ -1888,81 +1256,11 @@
                         explains that chart data is missing. -->
                         <svg
                             class="pip-inspector"
-                            viewBox="0 0 132 76"
+                            viewBox="0 3 140 112"
                             aria-hidden="true"
                             focusable="false"
                         >
-                            <g filter="url(#pipWobble)">
-                                <path
-                                    class="pip-ink pip-hood"
-                                    d="M62.5 72.4 C58 63.3 60.7 50.5 70.7 51.5 C73.5 56 82.5 56 85.3 51.5 C95.3 50.5 98 63.3 93.5 72.4 Q78 76 62.5 72.4 Z"
-                                />
-                                <path class="pip-cord" d="M73 62 q-1 3 0 5" />
-                                <ellipse class="pip-aglet" cx="73" cy="68.6" rx="1.8" ry="2.4" />
-                                <path class="pip-cord" d="M83 62 q1 3 0 5" />
-                                <ellipse class="pip-aglet" cx="83" cy="68.6" rx="1.8" ry="2.4" />
-                                <circle class="pip-ink pip-paper" cx="78" cy="36" r="20" />
-                                <path class="pip-ink pip-brow" d="M69 26 Q72 23.8 75 26" />
-                                <path class="pip-ink pip-brow" d="M87 27 Q84 24.8 81 27" />
-                                <g class="pip-blink">
-                                    <circle class="pip-ink pip-paper" cx="84.5" cy="35" r="4.2" />
-                                    <circle class="pip-eye" cx="85.3" cy="34.3" r="2.2" />
-                                </g>
-                                <ellipse
-                                    class="pip-ink pip-solid"
-                                    cx="78"
-                                    cy="46"
-                                    rx="3.2"
-                                    ry="4.2"
-                                />
-                                <path class="pip-ink" d="M72 55 q6 4 12 -1" />
-                                <path
-                                    class="pip-hair"
-                                    d="M66 26 C63 20 65 13 73 11 C81 9 90 11 94 17 C97 21 97 25 96.5 29 L94 33 Q93 24 91 27.5 Q88 16 85.5 20.5 Q83 15 80 22 Q77.5 16 74.5 22 Q72 16 69 22 Z"
-                                />
-                                <path class="pip-wisp" d="M89 12 q4 -2 7 1" />
-                                <path class="pip-wisp" d="M77 10 q3 -2 5 -0.5" />
-                                <path class="pip-wisp" d="M67 25 q-1.5 3 -0.8 5" />
-                                <path class="pip-ink pip-paper" d="M94 66 q-1 -9 7 -9 q8 0 7 9 Z" />
-                                <!-- The glass, grip, forearm, and enlarged eye move
-                                together, so the eye stays behind the lens. -->
-                                <g class="pip-scan">
-                                    <path class="pip-ink" d="M54 76 Q51 66 50 59" />
-                                    <g class="pip-blink">
-                                        <circle
-                                            class="pip-ink pip-paper"
-                                            cx="67"
-                                            cy="36.5"
-                                            r="8.6"
-                                        />
-                                        <circle class="pip-eye" cx="69" cy="35.4" r="4.6" />
-                                        <circle class="pip-paper" cx="70.8" cy="33.6" r="1.6" />
-                                    </g>
-                                    <circle class="pip-lens" cx="67" cy="36" r="12.5" />
-                                    <circle class="pip-ink pip-rim" cx="67" cy="36" r="12.5" />
-                                    <path class="pip-glint" d="M59.5 30 q2.5 -3.6 7 -4.8" />
-                                    <ellipse
-                                        class="pip-ink pip-paper"
-                                        cx="50"
-                                        cy="54"
-                                        rx="8"
-                                        ry="6.4"
-                                        transform="rotate(-45 50 54)"
-                                    />
-                                    <path
-                                        class="pip-ink pip-solid"
-                                        d="M59.9 43.1 L42.7 60.3 L39.3 63.7 L56.5 46.5 Z"
-                                    />
-                                    <ellipse
-                                        class="pip-ink pip-paper"
-                                        cx="53.5"
-                                        cy="50"
-                                        rx="4.4"
-                                        ry="3"
-                                        transform="rotate(45 53.5 50)"
-                                    />
-                                </g>
-                            </g>
+                            <g filter="url(#pipWobble)"><use href="#pip-pose-inspect" /><g class="pip-blink"><use href="#pip-eyes" /></g></g>
                         </svg>
                         <h2>No data available yet</h2>
                         <p>Upload Shares.csv or Comments.csv on the Home page.</p>
@@ -2181,80 +1479,11 @@
                         explains that no connection data is available. -->
                         <svg
                             class="pip-mailer"
-                            viewBox="0 0 146 78"
+                            viewBox="0 3 140 112"
                             aria-hidden="true"
                             focusable="false"
                         >
-                            <g filter="url(#pipWobble)">
-                                <path class="pip-ink pip-paper" d="M38 68 L52 68 L52 78 L38 78 Z" />
-                                <path
-                                    class="pip-ink pip-paper"
-                                    d="M70 62 L70 46 Q70 30 46 30 Q22 30 22 46 L22 62 Z"
-                                />
-                                <g class="pip-flag-twitch">
-                                    <path class="pip-ink" d="M23 41 L17 49" />
-                                    <path class="pip-ink pip-flag" d="M6 47 L17 47 L17 59 L6 59 Z" />
-                                </g>
-                                <path class="pip-ink pip-paper" d="M18 62 L74 62 L74 68 L18 68 Z" />
-                                <ellipse class="pip-ink pip-paper" cx="70" cy="46" rx="9" ry="16" />
-                                <ellipse
-                                    class="pip-ink pip-solid"
-                                    cx="68.5"
-                                    cy="46"
-                                    rx="3.6"
-                                    ry="9"
-                                />
-                                <path
-                                    class="pip-ink pip-hood"
-                                    d="M94.5 72.4 C90 63.3 92.7 50.5 102.7 51.5 C105.5 56 114.5 56 117.3 51.5 C127.3 50.5 130 63.3 125.5 72.4 Q110 76 94.5 72.4 Z"
-                                />
-                                <path class="pip-cord" d="M105 62 q-1 3 0 5" />
-                                <ellipse class="pip-aglet" cx="105" cy="68.6" rx="1.8" ry="2.4" />
-                                <path class="pip-cord" d="M115 62 q1 3 0 5" />
-                                <ellipse class="pip-aglet" cx="115" cy="68.6" rx="1.8" ry="2.4" />
-                                <path class="pip-ink" d="M96 62 Q86 56 81 38" />
-                                <circle class="pip-ink pip-paper" cx="110" cy="36" r="20" />
-                                <path class="pip-ink pip-brow" d="M101 27 Q104 24.8 107 27" />
-                                <path class="pip-ink pip-brow" d="M119 27 Q116 24.8 113 27" />
-                                <g class="pip-blink">
-                                    <circle class="pip-ink pip-paper" cx="103.5" cy="35" r="4.2" />
-                                    <circle class="pip-ink pip-paper" cx="116.5" cy="35" r="4.2" />
-                                    <circle class="pip-eye" cx="102.6" cy="34.6" r="2.2" />
-                                    <circle class="pip-eye" cx="115.6" cy="34.6" r="2.2" />
-                                </g>
-                                <ellipse
-                                    class="pip-ink pip-solid"
-                                    cx="110"
-                                    cy="46"
-                                    rx="3.2"
-                                    ry="4.2"
-                                />
-                                <path class="pip-ink" d="M104 55 q6 3.5 11 -1.5" />
-                                <path
-                                    class="pip-hair"
-                                    d="M98 26 C95 20 97 13 105 11 C113 9 122 11 126 17 C129 21 129 25 128.5 29 L126 33 Q125 24 123 27.5 Q120 16 117.5 20.5 Q115 15 112 22 Q109.5 16 106.5 22 Q104 16 101 22 Z"
-                                />
-                                <path class="pip-wisp" d="M121 12 q4 -2 7 1" />
-                                <path class="pip-wisp" d="M109 10 q3 -2 5 -0.5" />
-                                <path class="pip-wisp" d="M99 25 q-1.5 3 -0.8 5" />
-                                <path class="pip-ink pip-paper" d="M126 66 q-1 -9 7 -9 q8 0 7 9 Z" />
-                                <ellipse
-                                    class="pip-ink pip-paper"
-                                    cx="76"
-                                    cy="32"
-                                    rx="7"
-                                    ry="5.4"
-                                    transform="rotate(-26 76 32)"
-                                />
-                                <ellipse
-                                    class="pip-ink pip-paper"
-                                    cx="70"
-                                    cy="29"
-                                    rx="4.2"
-                                    ry="3"
-                                    transform="rotate(24 70 29)"
-                                />
-                            </g>
+                            <g filter="url(#pipWobble)"><use href="#pip-pose-discuss" /><g class="pip-blink"><use href="#pip-eyes" /></g></g>
                         </svg>
                         <h2>No connections data available yet</h2>
                         <p>Upload Connections.csv on the Home page.</p>
@@ -2468,72 +1697,11 @@
                         explains that no message thread is available. -->
                         <svg
                             class="pip-pilot"
-                            viewBox="0 0 158 78"
+                            viewBox="0 3 140 112"
                             aria-hidden="true"
                             focusable="false"
                         >
-                            <g filter="url(#pipWobble)">
-                                <path
-                                    class="pip-ink pip-hood"
-                                    d="M18.5 72.4 C14 63.3 16.7 50.5 26.7 51.5 C29.5 56 38.5 56 41.3 51.5 C51.3 50.5 54 63.3 49.5 72.4 Q34 76 18.5 72.4 Z"
-                                />
-                                <path class="pip-cord" d="M29 62 q-1 3 0 5" />
-                                <ellipse class="pip-aglet" cx="29" cy="68.6" rx="1.8" ry="2.4" />
-                                <path class="pip-cord" d="M39 62 q1 3 0 5" />
-                                <ellipse class="pip-aglet" cx="39" cy="68.6" rx="1.8" ry="2.4" />
-                                <path class="pip-ink" d="M52 66 Q66 56 74 40" />
-                                <circle class="pip-ink pip-paper" cx="34" cy="36" r="20" />
-                                <path class="pip-ink pip-brow" d="M25 25.5 Q28 23 31 25.5" />
-                                <path class="pip-ink pip-brow" d="M43 25.5 Q40 23 37 25.5" />
-                                <g class="pip-blink">
-                                    <circle class="pip-ink pip-paper" cx="27.5" cy="35" r="4.2" />
-                                    <circle class="pip-ink pip-paper" cx="40.5" cy="35" r="4.2" />
-                                    <circle class="pip-eye" cx="29.3" cy="33.8" r="2.2" />
-                                    <circle class="pip-eye" cx="42.3" cy="33.8" r="2.2" />
-                                </g>
-                                <ellipse
-                                    class="pip-ink pip-solid"
-                                    cx="34"
-                                    cy="46"
-                                    rx="3.2"
-                                    ry="4.2"
-                                />
-                                <path class="pip-ink" d="M27 54 q7 6 13 -1" />
-                                <path
-                                    class="pip-hair"
-                                    d="M22 26 C19 20 21 13 29 11 C37 9 46 11 50 17 C53 21 53 25 52.5 29 L50 33 Q49 24 47 27.5 Q44 16 41.5 20.5 Q39 15 36 22 Q33.5 16 30.5 22 Q28 16 25 22 Z"
-                                />
-                                <path class="pip-wisp" d="M45 12 q4 -2 7 1" />
-                                <path class="pip-wisp" d="M33 10 q3 -2 5 -0.5" />
-                                <path class="pip-wisp" d="M23 25 q-1.5 3 -0.8 5" />
-                                <path class="pip-ink pip-paper" d="M6 66 q-1 -9 7 -9 q8 0 7 9 Z" />
-                                <ellipse
-                                    class="pip-ink pip-paper"
-                                    cx="77"
-                                    cy="35"
-                                    rx="7.6"
-                                    ry="5.8"
-                                    transform="rotate(-52 77 35)"
-                                />
-                                <ellipse
-                                    class="pip-ink pip-paper"
-                                    cx="73.5"
-                                    cy="30.5"
-                                    rx="4.2"
-                                    ry="3"
-                                    transform="rotate(-52 73.5 30.5)"
-                                />
-                                <path class="pip-trail" d="M84 30 Q98 16 112 13" />
-                                <g class="pip-glide">
-                                    <g transform="rotate(-12 128 14)">
-                                        <path
-                                            class="pip-ink pip-paper"
-                                            d="M144 13 L112 4 L122 15 L112 27 Z"
-                                        />
-                                        <path class="pip-ink" d="M144 13 L122 15" />
-                                    </g>
-                                </g>
-                            </g>
+                            <g filter="url(#pipWobble)"><use href="#pip-pose-sketch" /><g class="pip-blink"><use href="#pip-eyes" /></g></g>
                         </svg>
                         <h2>No messages data available yet</h2>
                         <p>Upload messages.csv on the Home page to unlock messaging insights.</p>
@@ -2618,11 +1786,11 @@
                     <div class="insight-tip" id="messagesTip" hidden>
                         <svg
                             class="pip-tipster"
-                            viewBox="0 0 88 152"
+                            viewBox="35 3 105 152"
                             aria-hidden="true"
                             focusable="false"
                         >
-                            <use href="#pip-tipster" />
+                            <g filter="url(#pipWobble)"><g class="pip-bob"><use href="#pip-pose-explain" /><g class="pip-blink"><use href="#pip-eyes" /></g></g></g>
                         </svg>
                         <div class="pip-bubble">
                             <h3 class="pip-bubble-title">
@@ -2734,65 +1902,11 @@
                         explains that insight data is missing. -->
                         <svg
                             class="pip-dreamer"
-                            viewBox="0 0 118 84"
+                            viewBox="0 3 140 112"
                             aria-hidden="true"
                             focusable="false"
                         >
-                            <g filter="url(#pipWobble)">
-                                <g class="pip-bulb">
-                                    <path
-                                        class="pip-bulb-line"
-                                        d="M89 30 A13 13 0 1 1 105 30 L104 34 L90 34 Z"
-                                    />
-                                    <path class="pip-bulb-line" d="M90 34 L92 43 L102 43 L104 34" />
-                                    <path class="pip-bulb-line" d="M90.5 37.5 L103.5 37.5" />
-                                    <path class="pip-bulb-line" d="M91.5 40.5 L102.5 40.5" />
-                                    <path class="pip-bulb-line" d="M93 30 L93 24 L97 19 L101 24 L101 30" />
-                                </g>
-                                <path
-                                    class="pip-ink pip-hood"
-                                    d="M32.5 80.4 C28 71.3 30.7 58.5 40.7 59.5 C43.5 64 52.5 64 55.3 59.5 C65.3 58.5 68 71.3 63.5 80.4 Q50 84 32.5 80.4 Z"
-                                />
-                                <path class="pip-cord" d="M58 70 q-1 3 0 5" />
-                                <ellipse class="pip-aglet" cx="58" cy="76.6" rx="1.8" ry="2.4" />
-                                <path class="pip-cord" d="M64 70 q1 3 0 5" />
-                                <ellipse class="pip-aglet" cx="64" cy="76.6" rx="1.8" ry="2.4" />
-                                <circle class="pip-ink pip-paper" cx="50" cy="44" r="19" />
-                                <path class="pip-ink pip-brow" d="M41 34 Q44 31.4 47 34" />
-                                <path class="pip-ink pip-brow" d="M59 34 Q56 31.4 53 34" />
-                                <g class="pip-blink">
-                                    <circle class="pip-ink pip-paper" cx="43.5" cy="42.5" r="4.2" />
-                                    <circle class="pip-ink pip-paper" cx="56.5" cy="42.5" r="4.2" />
-                                    <circle class="pip-eye" cx="45.1" cy="41.4" r="2.2" />
-                                    <circle class="pip-eye" cx="58.1" cy="41.4" r="2.2" />
-                                </g>
-                                <ellipse
-                                    class="pip-ink pip-solid"
-                                    cx="50"
-                                    cy="53"
-                                    rx="3.2"
-                                    ry="4.2"
-                                />
-                                <path class="pip-ink" d="M45 60 q5 2 9 -1" />
-                                <path
-                                    class="pip-hair"
-                                    d="M38 34 C35 28 37 21 45 19 C53 17 62 19 66 25 C69 29 69 33 68.5 37 L66 41 Q65 32 63 35.5 Q60 24 57.5 28.5 Q55 23 52 30 Q49.5 24 46.5 30 Q44 24 41 30 Z"
-                                />
-                                <path class="pip-wisp" d="M61 20 q4 -2 7 1" />
-                                <path class="pip-wisp" d="M49 18 q3 -2 5 -0.5" />
-                                <path class="pip-wisp" d="M39 33 q-1.5 3 -0.8 5" />
-                                <path class="pip-ink" d="M37 82 Q33 83 29 84" />
-                                <path class="pip-ink pip-paper" d="M36 82 q-3 -18 8 -18 q11 0 8 18 Z" />
-                                <ellipse
-                                    class="pip-ink pip-paper"
-                                    cx="50"
-                                    cy="67"
-                                    rx="4.4"
-                                    ry="3.1"
-                                    transform="rotate(-28 50 67)"
-                                />
-                                <path class="pip-ink pip-paper" d="M67 83 q-1 -9 7 -9 q8 0 7 9 Z" />
-                            </g>
+                            <g filter="url(#pipWobble)"><use href="#pip-pose-doze" /></g>
                         </svg>
                         <h2>No data available yet</h2>
                         <p>Upload Shares.csv or Comments.csv on the Home page.</p>
@@ -2841,11 +1955,11 @@
                     <div class="insight-tip" id="insightTip" hidden>
                         <svg
                             class="pip-tipster"
-                            viewBox="0 0 88 152"
+                            viewBox="35 3 105 152"
                             aria-hidden="true"
                             focusable="false"
                         >
-                            <use href="#pip-tipster" />
+                            <g filter="url(#pipWobble)"><g class="pip-bob"><use href="#pip-pose-explain" /><g class="pip-blink"><use href="#pip-eyes" /></g></g></g>
                         </svg>
                         <div class="pip-bubble">
                             <h3 class="pip-bubble-title">
@@ -2939,11 +2053,11 @@
                 <div class="progress-mascot-wrap" aria-hidden="true">
                     <svg
                         class="pip-loader"
-                        viewBox="0 0 210 160"
+                        viewBox="0 0 140 160"
                         aria-hidden="true"
                         focusable="false"
                     >
-                        <use href="#pip-loader" />
+                        <g filter="url(#pipWobble)"><g class="pip-bob"><use href="#pip-pose-wait" /><g class="pip-blink"><use href="#pip-eyes" /></g></g></g>
                     </svg>
                 </div>
                 <h2 id="contentLoadingTitle">Loading content</h2>
@@ -2961,11 +2075,11 @@
                 <div class="progress-mascot-wrap" aria-hidden="true">
                     <svg
                         class="pip-loader"
-                        viewBox="0 0 210 160"
+                        viewBox="0 0 140 160"
                         aria-hidden="true"
                         focusable="false"
                     >
-                        <use href="#pip-loader" />
+                        <g filter="url(#pipWobble)"><g class="pip-bob"><use href="#pip-pose-read" /><g class="pip-blink"><use href="#pip-eyes" /></g></g></g>
                     </svg>
                 </div>
                 <p class="progress-percent" id="progressPercent">0%</p>

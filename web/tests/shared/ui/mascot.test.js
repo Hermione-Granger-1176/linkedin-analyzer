@@ -86,7 +86,7 @@ describe("mascot", () => {
             <button class="primary-btn" id="primary">Go</button>
             <button class="download-btn" id="download">Download</button>
             <button id="plain">Plain</button>
-            <svg class="pip-cheer" id="cleanCheer" hidden></svg>
+            <svg class="pip-cheer" id="cleanCheer" hidden><use href="#pip-pose-clean" /></svg>
             <svg class="pip-staple" id="pdfStaple" hidden></svg>
             <svg class="pip-eraser" id="clearEraser" hidden></svg>
         `);
@@ -224,9 +224,12 @@ describe("mascot", () => {
             vi.useFakeTimers();
             const { celebrateDownload } = await loadMascot();
 
-            celebrateDownload();
+            const artwork = document.querySelector("#cleanCheer use");
+            celebrateDownload("xlsx");
+            expect(artwork.getAttribute("href")).toBe("#pip-pose-workbook");
             vi.advanceTimersByTime(500);
-            celebrateDownload();
+            celebrateDownload("csv");
+            expect(artwork.getAttribute("href")).toBe("#pip-pose-clean");
             vi.advanceTimersByTime(CHEER_MS - 400);
 
             const cheer = document.getElementById("cleanCheer");

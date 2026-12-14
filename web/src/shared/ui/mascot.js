@@ -103,16 +103,18 @@ function playMoment(moment) {
 }
 
 /**
- * Play the fist pump next to the clean download button, then put Pip away.
- * Called when an Excel export has actually been generated and downloaded.
+ * Show the workbook after Excel downloads and the cheer after CSV downloads.
+ * @param {"xlsx" | "csv"} format - Completed download format.
  * @returns {void}
  */
-export function celebrateDownload() {
+export function celebrateDownload(format = "csv") {
+    const artwork = document.querySelector("#cleanCheer use");
+    artwork?.setAttribute("href", format === "xlsx" ? "#pip-pose-workbook" : "#pip-pose-clean");
     playMoment(CHEER);
 }
 
 /**
- * Staple the pages together under the export button, then put Pip away.
+ * Show the completed report under the export button, then put Pip away.
  * Called when a PDF has actually been built and downloaded.
  * @returns {void}
  */

@@ -541,7 +541,7 @@ export const CleanPage = (() => {
             LinkedInCleaner.configs[type]
         );
         ExcelGenerator.download(reply.blob, config.outputName);
-        celebrateDownload();
+        celebrateDownload("xlsx");
     }
 
     /**

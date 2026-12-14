@@ -1,7 +1,8 @@
 /* Pip styles.
 
-   The poses and their parts are SVG definitions in web/index.html. Each
-   placement draws a pose with <use>, including the ones JavaScript builds.
+   The poses and their parts are SVG definitions in web/index.html. Placements
+   draw a pose with <use>, including the ones JavaScript builds. The hero builds
+   Pip from the parts instead.
 
    This file owns Pip's ink, idle and one-shot animations, and the placements
    below. Feature stylesheets own feature-specific placements and layout. */

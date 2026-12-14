@@ -739,11 +739,8 @@
     }
 }
 
-/* Set the theme ink for pose parts drawn in currentColor, including inside buttons. */
-.pip-defs,
-.tutorial-mascot,
-.insight-reaction,
-.tutorial-help-pip {
+/* Draw pose parts that use currentColor in Pip's ink, including inside buttons. */
+[filter="url(#pipWobble)"] {
     color: var(--text-primary);
 }
 

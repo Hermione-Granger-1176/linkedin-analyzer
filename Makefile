@@ -260,7 +260,7 @@ format-js-check: ## Check Prettier formatting only
 # Prettier has no --diff. scripts/lint/format_js_diff.py compares its output
 # with each file, as format-py-diff does: a difference exits 0, and a Prettier
 # failure stays an error.
-format-js-diff: ## Show Prettier formatting changes without modifying files [paths on stdin, one per line, required]
+format-js-diff: ## Show Prettier formatting changes without modifying files, for files Prettier formats [paths on stdin, one per line, required]
 	@$(STDIN_PATHS) --require --name "make format-js-diff" -- $(VENV_PYTHON) -m scripts.lint.format_js_diff --npx "$(NPX)"
 
 align-tables: ## Align Markdown table pipes [paths on stdin, one per line]

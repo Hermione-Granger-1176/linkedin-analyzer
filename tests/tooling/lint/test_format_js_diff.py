@@ -14,7 +14,10 @@ FORMAT_CHECK = 'prettier --config c.json --check "scripts/**/*.{js,mjs}" "*.json
 
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Make a repository root whose Prettier owns scripts, root JSON, and Markdown."""
+    """Make a repository root whose Prettier owns scripts, root JSON, and Markdown.
+
+    The ignore file anchors ``scripts/vendor/`` and matches ``coverage`` at any depth.
+    """
     (tmp_path / "package.json").write_text(
         json.dumps({"scripts": {"format:check": FORMAT_CHECK}}), encoding="utf-8"
     )
@@ -22,6 +25,9 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (tmp_path / "config" / "prettierrc.json").write_text(
         json.dumps({"overrides": [{"files": ["*.md"]}, {"files": ["web/legacy/*.js"]}]}),
         encoding="utf-8",
+    )
+    (tmp_path / "config" / "prettierignore").write_text(
+        "# Build output\n\nscripts/vendor/\ncoverage\n", encoding="utf-8"
     )
     (tmp_path / "scripts").mkdir()
     monkeypatch.chdir(tmp_path)
@@ -210,3 +216,18 @@ def test_the_repository_config_owns_docs_and_tooling_but_not_web_sources() -> No
     ]
 
     assert format_js_diff.refused_paths(paths, REPO_ROOT) == paths[4:]
+
+
+def test_refuses_ignored_paths_that_match_an_owned_glob(repo: Path) -> None:
+    """Paths in prettierignore are refused even when a format:check glob matches them."""
+    refused = ["scripts/vendor/lib.js", "scripts/tools/coverage/report.js", "coverage"]
+    accepted = ["scripts/vendor.js", "coverage.json", "scripts/tools/report.js"]
+
+    assert format_js_diff.refused_paths([*refused, *accepted], repo) == refused
+
+
+def test_the_repository_ignore_file_refuses_build_output() -> None:
+    """The real ignore file refuses web/dist even though web/**/*.json matches it."""
+    paths = ["web/dist/manifest.json", "web/src/data/sample.json"]
+
+    assert format_js_diff.refused_paths(paths, REPO_ROOT) == ["web/dist/manifest.json"]

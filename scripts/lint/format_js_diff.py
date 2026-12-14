@@ -7,9 +7,9 @@ Prettier configuration and compared with the file on disk as a unified diff.
 
 The run accepts only files Prettier formats: paths that match the globs of the
 ``format:check`` script in ``package.json``, and files that an ``overrides``
-entry in ``config/prettierrc.json`` names. Any other path stops the run with
-exit code 2 before Prettier starts, because there is no Prettier format to
-compare it with.
+entry in ``config/prettierrc.json`` names, minus the paths that
+``config/prettierignore`` lists. Any other path stops the run with exit code 2
+before Prettier starts, because there is no Prettier format to compare it with.
 
 A difference is the expected result and exits 0. A Prettier failure, such as a
 syntax error or an unreadable file, stops the run and returns Prettier's exit
@@ -41,6 +41,7 @@ PRETTIER_ARGS = (
 
 PACKAGE_JSON = Path("package.json")
 PRETTIER_CONFIG = Path("config/prettierrc.json")
+PRETTIER_IGNORE = Path("config/prettierignore")
 REFUSED_EXIT = 2
 
 # A formatter takes the command vector and returns the completed process.
@@ -105,9 +106,31 @@ def owned_patterns(root: Path) -> tuple[list[re.Pattern[str]], list[re.Pattern[s
     return paths, names
 
 
+def ignore_patterns(root: Path) -> list[re.Pattern[str]]:
+    """Return regexes for the entries of ``config/prettierignore`` under ``root``.
+
+    The file uses ``.gitignore`` rules. Blank lines and ``#`` comments are skipped. An
+    entry with a slash before its end is anchored at the root, and any other entry
+    matches at any depth. An entry ending in a slash matches only a folder's contents,
+    and any other entry matches a file of that name or the contents of such a folder.
+    """
+    patterns: list[re.Pattern[str]] = []
+    for line in (root / PRETTIER_IGNORE).read_text(encoding="utf-8").splitlines():
+        entry = line.strip()
+        if not entry or entry.startswith("#"):
+            continue
+        body = entry.strip("/")
+        glob = body if "/" in entry.rstrip("/") else f"**/{body}"
+        patterns.append(glob_regex(f"{glob}/**/*"))
+        if not entry.endswith("/"):
+            patterns.append(glob_regex(glob))
+    return patterns
+
+
 def refused_paths(paths: Sequence[str], root: Path) -> list[str]:
     """Return the paths that Prettier does not format, in their original spelling."""
     path_patterns, name_patterns = owned_patterns(root)
+    ignored = ignore_patterns(root)
     refused: list[str] = []
     for path in paths:
         try:
@@ -119,7 +142,7 @@ def refused_paths(paths: Sequence[str], root: Path) -> list[str]:
         owned = any(pattern.match(relative) for pattern in path_patterns) or any(
             pattern.match(name) for pattern in name_patterns
         )
-        if not owned:
+        if not owned or any(pattern.match(relative) for pattern in ignored):
             refused.append(path)
     return refused
 
@@ -152,7 +175,7 @@ def main(argv: Sequence[str] | None = None, *, format_fn: Formatter | None = Non
         sys.stderr.write(
             f"Prettier does not format these paths, so there is no diff to show:\n{listed}"
             f"It formats the format:check globs in {PACKAGE_JSON} and the files that "
-            f"{PRETTIER_CONFIG} overrides.\n"
+            f"{PRETTIER_CONFIG} overrides, except the paths in {PRETTIER_IGNORE}.\n"
         )
         return REFUSED_EXIT
     formatter = format_fn or _default_format

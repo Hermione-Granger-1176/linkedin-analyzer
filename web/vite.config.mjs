@@ -26,6 +26,10 @@ export default defineConfig({
             },
         },
     },
+    worker: {
+        // Module workers keep write-excel-file in its own chunk, loaded only for an Excel download.
+        format: "es",
+    },
     plugins: [
         svelte(),
         VitePWA({

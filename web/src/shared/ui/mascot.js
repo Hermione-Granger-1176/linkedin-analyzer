@@ -1,6 +1,6 @@
-/* Pip mascot interactions: click splats, the clean-export cheer, the PDF staple,
-   and the upload eraser. These animations are decorative and disabled when
-   reduced motion is requested. */
+/* Pip mascot interactions: click splats and the poses shown after a clean
+   download, a PDF export, and a data wipe. The poses are decorative and do not
+   play when the user asks for reduced motion. */
 
 import { DataCache } from "../../platform/persistence/data-cache.js";
 import { DomEvents } from "../dom-events.js";
@@ -103,19 +103,20 @@ function playMoment(moment) {
 }
 
 /**
- * Show the workbook after Excel downloads and the cheer after CSV downloads.
- * @param {"xlsx" | "csv"} format - Completed download format.
+ * Show the workbook pose after an Excel download or the clean pose after a CSV
+ * download, then put Pip away.
+ * @param {"xlsx" | "csv"} format - Format of the completed download.
  * @returns {void}
  */
-export function celebrateDownload(format = "csv") {
+export function celebrateDownload(format) {
     const artwork = document.querySelector("#cleanCheer use");
     artwork?.setAttribute("href", format === "xlsx" ? "#pip-pose-workbook" : "#pip-pose-clean");
     playMoment(CHEER);
 }
 
 /**
- * Show the completed report under the export button, then put Pip away.
- * Called when a PDF has actually been built and downloaded.
+ * Show the report pose below the corner buttons, then put Pip away.
+ * Call it after a PDF has been built and downloaded.
  * @returns {void}
  */
 export function celebrateStaple() {
@@ -123,9 +124,9 @@ export function celebrateStaple() {
 }
 
 /**
- * Rub the Files card clean, then put Pip away. Driven by the storage-cleared
- * event, not by the button, so the sweep follows only a completed wipe. A failed
- * clear shows its own message in the card.
+ * Show the reset pose above the Files card, then put Pip away. The
+ * storage-cleared event calls it, so it plays only after a completed wipe. A
+ * failed clear shows its own message in the card.
  * @returns {void}
  */
 function celebrateClear() {

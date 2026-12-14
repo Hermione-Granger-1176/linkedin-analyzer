@@ -1,6 +1,6 @@
 const { expect, test } = require("@playwright/test");
 
-test("Pip artwork resolves in the browser, including nested SVG parts", async ({ page }) => {
+test("every Pip use reference resolves and every pose draws at full size", async ({ page }) => {
     await page.goto("/");
     const drawings = page.locator('.pip-defs [id^="pip-pose-"]');
     await expect(drawings).toHaveCount(24);

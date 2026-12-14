@@ -208,7 +208,7 @@ describe("mascot", () => {
             vi.useFakeTimers();
             const { celebrateDownload } = await loadMascot();
 
-            celebrateDownload();
+            celebrateDownload("csv");
 
             const cheer = document.getElementById("cleanCheer");
             expect(cheer.hasAttribute("hidden")).toBe(false);
@@ -246,14 +246,14 @@ describe("mascot", () => {
             const { celebrateDownload } = await loadMascot();
             setupDom("");
 
-            expect(() => celebrateDownload()).not.toThrow();
+            expect(() => celebrateDownload("csv")).not.toThrow();
         });
 
         it("does nothing when reduced motion is requested", async () => {
             mockMatchMedia(true);
             const { celebrateDownload } = await loadMascot();
 
-            celebrateDownload();
+            celebrateDownload("csv");
 
             expect(document.getElementById("cleanCheer").hasAttribute("hidden")).toBe(true);
         });
@@ -280,7 +280,7 @@ describe("mascot", () => {
             vi.useFakeTimers();
             const { celebrateDownload, celebrateStaple } = await loadMascot();
 
-            celebrateDownload();
+            celebrateDownload("csv");
             vi.advanceTimersByTime(400);
             celebrateStaple();
             vi.advanceTimersByTime(CHEER_MS - 400);

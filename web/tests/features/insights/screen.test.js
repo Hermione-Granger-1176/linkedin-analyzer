@@ -329,7 +329,7 @@ describe("InsightsPage", () => {
         const cards = document.querySelectorAll(".insight-card");
         const reactions = document.querySelectorAll(".insight-card .insight-reaction");
         expect(reactions.length).toBe(2);
-        // Each card gets the pose for its own id: the doze leans, the flex does not.
+        // Each card gets the pose for its own id.
         expect(reactions[0].innerHTML).toContain("#pip-pose-doze");
         expect(reactions[1].innerHTML).toContain("#pip-pose-flex");
         // Decoration only: no assistive-technology content, and the card's own

@@ -1,6 +1,7 @@
 import { PIP_BLINK } from "../../shared/ui/pip-parts.js";
 
-/* Use the same artwork as the welcome screen and insight cards. */
+/* Tutorial Pip. The svg's data-pose is present or wave, and CSS shows the
+   point or welcome pose to match. */
 const MASCOT_MARKUP = `
 <svg
     class="tutorial-mascot"

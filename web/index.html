@@ -88,8 +88,8 @@
 
         <a class="skip-link" href="#appMain">Skip to main content</a>
 
-        <!-- Shared Pip definitions: the wobble filter, reusable poses, and parts
-        used by more than one inline drawing. -->
+        <!-- Shared Pip definitions: the wobble filter, the poses, and the parts
+        they are built from. Every Pip on the page draws a pose with use. -->
         <svg class="pip-defs" aria-hidden="true" focusable="false" width="0" height="0">
             <defs>
                 <!-- Apply one shared displacement filter to the clean paths. -->
@@ -110,8 +110,10 @@
                     />
                 </filter>
 
-                <!-- Pose layers share a 140 by 160 canvas. Keep animated eyes
-                     outside use instances for the hero's pointer tracking. -->
+                <!-- Pose layers share a 140 by 160 canvas. Poses leave out the
+                     open eyes. A placement adds them in a blink group, and the
+                     hero's eyes follow the pointer. Poses with closed eyes need
+                     none. -->
                 <g id="pip-head">
                     <path class="pip-ink pip-hood" d="M55 85 Q43 70 52 64 Q62 59 84 63 Q95 65 86 83 Z" />
                     <path class="pip-ink pip-paper" d="M62 61 L61 73 Q71 82 78 72 L77 63 Z" />
@@ -436,7 +438,7 @@
             >Upload a LinkedIn export to enable saving as PDF.</span
         >
 
-        <!-- PDF completion -->
+        <!-- Report pose, shown after a PDF export. -->
         <svg
             class="pip-staple"
             id="pdfStaple"
@@ -709,7 +711,7 @@
                                 >
                                     Clear data
                                 </button>
-                                <!-- Show the eraser after clearing local data. -->
+                                <!-- Reset pose, shown after local data is cleared. -->
                                 <svg
                                     class="pip-eraser"
                                     id="clearEraser"
@@ -1108,7 +1110,7 @@
                                     </svg>
                                     Download Clean CSV
                                 </button>
-                                <!-- Download confirmation for Excel and CSV. -->
+                                <!-- Workbook or clean pose, shown after an Excel or CSV download. -->
                                 <svg
                                     class="pip-cheer"
                                     id="cleanCheer"

@@ -1,11 +1,10 @@
 /* Pip styles.
 
-   SVG definitions shared by multiple poses live in web/index.html. One-use poses
-   remain inline. JavaScript-built poses use the same pip-* classes.
+   The poses and their parts are SVG definitions in web/index.html. Each
+   placement draws a pose with <use>, including the ones JavaScript builds.
 
-   This file owns Pip's shared styling and animation rules, along with the
-   remaining pose placements. Feature stylesheets own feature-specific
-   placements and surrounding layout. */
+   This file owns Pip's ink, idle and one-shot animations, and the placements
+   below. Feature stylesheets own feature-specific placements and layout. */
 
 /* Hide shared SVG definitions without affecting layout. */
 .pip-defs {
@@ -74,8 +73,8 @@
     stroke-linecap: round;
 }
 
-/* Idle loops, which run infinitely. One-shot animations must stay finite, since
-   the screenshot harness waits for them to end. */
+/* Idle loops run forever. One-shot animations must end, because the screenshot
+   harness waits for them to finish. */
 
 .pip-bob {
     transform-box: fill-box;
@@ -424,9 +423,8 @@
     }
 }
 
-/* Upload catch. features/upload/mascot.js selects the data-pose value. The
-   catcher body, arms, and mouth are inline in web/index.html; only the open
-   hands reuse shared definitions. */
+/* Upload catch. features/upload/mascot.js sets data-pose to ready or catch,
+   and each value shows its pose. */
 
 .pip-catcher {
     pointer-events: none;
@@ -459,7 +457,7 @@
     animation: pip-catch-hug 0.9s ease-in-out;
 }
 
-/* Fades the wrapper, leaving the body's hug transform free. */
+/* Fade the wrapper. The body keeps its own transform for the hug. */
 .pip-catcher[data-pose="catch"] {
     animation: pip-catch-away 1.05s ease-in forwards;
 }
@@ -526,7 +524,7 @@
     display: none;
 }
 
-/* Place the staple below the fixed corner buttons. */
+/* Place the PDF report pose below the fixed corner buttons. */
 .pip-staple {
     position: fixed;
     top: calc(var(--space-lg) + var(--corner-btn-size) + var(--space-sm));
@@ -536,7 +534,7 @@
     z-index: 200;
 }
 
-/* Position the eraser above the Files action row without changing its layout. */
+/* Place the clear-data pose above the Files action row without changing its layout. */
 .upload-status-card .action-buttons {
     position: relative;
 }
@@ -572,8 +570,7 @@
     }
 }
 
-/* Shrink the export animation below the tablet breakpoint. The eraser is
-   narrower too, so the Files card layout holds. */
+/* Shrink the PDF and clear-data poses below the tablet breakpoint. */
 @media (max-width: 768px) {
     .pip-staple {
         top: calc(var(--space-md) + var(--corner-btn-size) + var(--space-sm));
@@ -586,7 +583,7 @@
     }
 }
 
-/* Reduce and reposition the eraser at phone width. */
+/* Shrink and move the clear-data pose at phone width. */
 @media (max-width: 540px) {
     .pip-eraser {
         right: calc(-1 * var(--space-lg));
@@ -637,8 +634,8 @@
     }
 }
 
-/* Empty states. Each screen's decorative pose is drawn inline in web/index.html.
-   This file controls their size, placement, and shared idle behavior. */
+/* Empty states. Each screen shows one shared pose. These rules set its size
+   and position. */
 
 .pip-peeker,
 .pip-inspector,
@@ -673,7 +670,7 @@
     width: 104px;
 }
 
-/* The lite tier drops Pip's turbulence wobble filter. CSS overrides the SVG
+/* The lite tier turns off Pip's wobble filter. This CSS rule overrides the SVG
    filter attribute. */
 :root[data-effects="lite"] [filter="url(#pipWobble)"] {
     filter: none;
@@ -711,8 +708,8 @@
     }
 }
 
-/* Disable mascot animations when reduced motion is requested. Keep
-   pointer-triggered card transforms. */
+/* Turn off mascot animations when the user asks for reduced motion. Stat-card
+   hover transforms still apply. */
 @media (prefers-reduced-motion: reduce) {
     .pip-bob,
     .pip-blink,
@@ -732,7 +729,6 @@
         animation: none;
     }
 
-    /* Disable the gaze transition with the other reduced-motion rules. */
     .pip-gaze {
         transition: none;
     }
@@ -742,7 +738,7 @@
     }
 }
 
-/* Use the theme ink on the new props, including when a parent is a button. */
+/* Set the theme ink for pose parts drawn in currentColor, including inside buttons. */
 .pip-defs,
 .tutorial-mascot,
 .insight-reaction,

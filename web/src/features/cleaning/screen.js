@@ -568,7 +568,7 @@ export const CleanPage = (() => {
         }
         ExcelGenerator.download(reply.blob, cleanedCsvName(type));
         hideError();
-        celebrateDownload();
+        celebrateDownload("csv");
     }
 
     /**

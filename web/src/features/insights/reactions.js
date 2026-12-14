@@ -1,6 +1,10 @@
 import { PIP_BLINK } from "../../shared/ui/pip-parts.js";
 
-/** @type {Map<unknown, string>} */
+/**
+ * Pose names keyed by the insight ids in features/analytics/insights.js. A Map
+ * lookup misses keys such as "constructor", so they get the read pose.
+ * @type {Map<unknown, string>}
+ */
 const POSES = new Map([
     ["early-bird", "stretch"],
     ["night-owl", "coffee"],
@@ -17,8 +21,10 @@ const POSES = new Map([
 ]);
 
 /**
- * Only known artwork names are interpolated into the SVG.
- * @param {unknown} insightId - Identifier from the analytics rules.
+ * Build the decorative Pip for an insight card. Unknown ids get the read pose.
+ * Only pose names from POSES reach the markup. The doze pose leans right. The
+ * doze and stretch poses have closed eyes and get no blink layer.
+ * @param {unknown} insightId - The insight's id from the analytics rules.
  * @returns {string} Decorative SVG for the corner of an insight card.
  */
 export function buildInsightReaction(insightId) {

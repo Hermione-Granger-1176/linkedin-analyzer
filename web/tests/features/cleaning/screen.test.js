@@ -242,6 +242,7 @@ describe("CleanPage", () => {
 
         expect(document.getElementById("cleanErrorMessage").hidden).toBe(true);
         expect(celebrateDownload).toHaveBeenCalledTimes(1);
+        expect(celebrateDownload).toHaveBeenCalledWith("xlsx");
     });
 
     it("reports Excel generation errors", async () => {
@@ -408,6 +409,7 @@ describe("CleanPage", () => {
         expect(ExcelGenerator.download).toHaveBeenCalledWith(expect.any(Blob), "shares.csv");
         expect(document.getElementById("cleanErrorMessage").hidden).toBe(true);
         expect(celebrateDownload).toHaveBeenCalledTimes(1);
+        expect(celebrateDownload).toHaveBeenCalledWith("csv");
     });
 
     it("reports CSV generation errors", async () => {

@@ -37,7 +37,7 @@ describe("buildInsightReaction", () => {
         expect(markup).toContain('class="pip-blink"');
     });
 
-    /* steady-pace and weekday share the thumbs-up drawing. This test checks that each
+    /* steady-pace and weekday share the thumbs-up pose. This test checks that each
        id gets its assigned pose, not that all twelve poses differ. */
     it.each(POSED_IDS)("gives %s the pose it was assigned", (id, marker) => {
         expect(buildInsightReaction(id)).toContain(marker);

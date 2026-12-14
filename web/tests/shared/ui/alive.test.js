@@ -14,7 +14,6 @@ const HERO_HTML = `
                     </g>
                 </g>
                 <path class="pip-mouth"></path>
-                <g class="pip-flick"></g>
             </g>
         </svg>
     </section>

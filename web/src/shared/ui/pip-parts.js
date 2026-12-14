@@ -1,3 +1,3 @@
-/* The eye layer is separate so it can blink without scaling the face.
-   The stretched and sleeping expressions already have closed lids. */
+/* Blinking eyes drawn over a pose. The blink scales this layer, not the face.
+   Poses with closed eyes leave it out. */
 export const PIP_BLINK = '<g class="pip-blink"><use href="#pip-eyes" /></g>';

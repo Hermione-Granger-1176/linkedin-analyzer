@@ -105,7 +105,11 @@ Shared delegated click handlers use `web/src/shared/dom-events.js` and its `DomE
 
 ## Keep visual assets owned
 
-Decorative SVG and mascot drawings are not application data. Shared definitions live in `web/index.html`, pose and animation rules live in the component styles, and event-driven reactions live beside the feature that triggers them. Keep decorative elements `aria-hidden`, `focusable="false"`, and out of pointer hit testing. Honor `prefers-reduced-motion` for idle loops and one-shot reactions.
+Decorative SVG and mascot drawings are not application data. Keep decorative elements `aria-hidden`, `focusable="false"`, and out of pointer hit testing. Honor `prefers-reduced-motion` for idle loops and one-shot reactions.
+
+Pip's poses are SVG definitions in the hidden `.pip-defs` block of `web/index.html`, built from shared parts. Every placement draws a pose with `<use href="#pip-pose-NAME">`, including the drawings built in JavaScript. Poses leave out open eyes, and placements add them in a blink group. JavaScript gets that group from `PIP_BLINK` in `web/src/shared/ui/pip-parts.js`. `web/src/styles/components/mascot.css` holds Pip's ink, animation, and placement rules. Event-driven reactions live beside the feature that triggers them.
+
+To add a pose, define it in `.pip-defs` and reference it by id. `web/e2e/pip.e2e.spec.js` checks that every `#pip-` reference resolves and that each pose draws at full size.
 
 ## How the PWA cache works
 

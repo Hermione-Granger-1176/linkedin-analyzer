@@ -45,5 +45,6 @@ These checks ran when the override was added on 2026-12-14.
 - `make node-install` installs the lockfile under npm 10.9.9, and `make node-install NPM="npx -y npm@11.21.3"` installs it under npm 11. npm reports 0 vulnerabilities.
 - The installed dependency tree contains `minimatch` 11.0.10 and `filelist`'s unaffected 5.1.9 copy. No `minimatch` 10 copies remain.
 - `make audit-node` passes.
+- A Node smoke script ran the overridden code paths outside the app. `archiver-node`'s `includeFilesByMatch` with `**/*.json` zipped exactly the matching files, which exercises `readdir-glob` and `minimatch` 11. `write-excel-file/node` wrote an XLSX file that openpyxl reads back.
 - `make check-overrides` reports that the `glob` and `archiver-node` overrides are both still needed.
 - `make ci-web` passes all 2,561 tests, the production build, bundle size limits, CSS lint, and dead-code checks.

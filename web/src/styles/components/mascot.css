@@ -46,6 +46,11 @@
     fill: var(--accent-yellow);
 }
 
+/* The doze pose's sleep letters. */
+.pip-zzz {
+    fill: var(--accent-blue);
+}
+
 .pip-eye {
     fill: var(--text-primary);
     stroke: none;

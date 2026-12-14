@@ -120,7 +120,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   python-compatibility:
-    name: Python ${{ matrix.python-version }}
+    name: Python
     needs: [changes, quick-gates]
     if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
@@ -145,7 +145,7 @@ jobs:
         run: make test-py
 
   node-compatibility:
-    name: Node.js ${{ matrix.node-version }}
+    name: Node.js
     needs: [changes, quick-gates]
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest

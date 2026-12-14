@@ -1,214 +1,41 @@
-/* Decorative Pip poses for insight cards.
-
-Select a pose by insight ID. Reuse the head, hair, and torso from
-shared/ui/pip-parts.js, changing the face and arms for each reaction.
-The SVG uses the shared pipWobble filter from index.html. */
-
-import {
-    PIP_BROWS_HAPPY,
-    PIP_BUST,
-    PIP_EYES,
-    PIP_HAIR,
-    PIP_MOUTH_GRIN,
-    PIP_NOSE,
-    PIP_TORSO,
-} from "../../shared/ui/pip-parts.js";
-
-/* Crop the bust with room for raised arms and props. Props are enlarged for
-the rendered size of 56 pixels. */
-const REACTION_VIEWBOX = "26 4 98 98";
-
-/* Raised brows, for a proud look. */
-const BROWS_PROUD = `
-    <path class="pip-ink pip-brow" d="M57.5 36.5 Q62 32.5 66.5 36" />
-    <path class="pip-ink pip-brow" d="M82.5 35.5 Q78 31.5 73.5 35" />`;
-
-/* Flat and low, for the poses where Pip is running out of steam. */
-const BROWS_SLEEPY = `
-    <path class="pip-ink pip-brow" d="M57 40 Q62 38.6 67 40.6" />
-    <path class="pip-ink pip-brow" d="M83 40 Q78 38.6 73 40.6" />`;
-
-const EYES_OPEN = `
-    <g class="pip-blink">${PIP_EYES}
-    </g>`;
-
-/* Arcs curving up: eyes squeezed shut by a grin. */
-const EYES_HAPPY = `
-    <path class="pip-ink" d="M57.6 45.6 Q62 40.4 66.4 45.6" />
-    <path class="pip-ink" d="M73.6 45.6 Q78 40.4 82.4 45.6" />`;
-
-/* The same arcs the other way up: lids down, asleep. Positioned below the
-   sleepy brows so the strokes do not touch. */
-const EYES_ASLEEP = `
-    <path class="pip-ink" d="M56.8 45 Q62 50.6 67.2 45" />
-    <path class="pip-ink" d="M72.8 45 Q78 50.6 83.2 45" />`;
-
-const MOUTH_SMILE = `
-    <path class="pip-ink" d="M62 56 Q70 63 78 56" />`;
-
-/* Doubles as a snore and a yawn. */
-const MOUTH_ROUND = `
-    <ellipse class="pip-ink pip-paper" cx="70" cy="58" rx="3.6" ry="2.8" />`;
-
-const ARM_LEFT_REST = `
-    <path class="pip-ink" d="M55 84 Q44 92 43 102" />`;
-
-const ARMS_REST = `${ARM_LEFT_REST}
-    <path class="pip-ink" d="M85 84 Q96 92 97 102" />`;
-
-/* Both elbows out and both fists up by the cheeks. A short line inside each
-   bend draws the bicep. */
-const ARMS_FLEX = `
-    <path class="pip-ink" d="M55 84 Q34 84 36 68 Q38 58 46 56" />
-    <path class="pip-ink" d="M85 84 Q106 84 104 68 Q102 58 94 56" />
-    <path class="pip-ink" d="M50 77 Q44 70 45 63" />
-    <path class="pip-ink" d="M90 77 Q96 70 95 63" />
-    <circle class="pip-ink pip-paper" cx="48" cy="52" r="8" />
-    <circle class="pip-ink pip-paper" cx="92" cy="52" r="8" />`;
-
-/* Draws a short diagonal thumb behind the fist. The curled fingers stay
-visible. */
-const ARMS_THUMBS_UP = `${ARM_LEFT_REST}
-    <path class="pip-ink" d="M85 84 Q99 82 101 75" />
-    <path class="pip-ink pip-paper" d="M99.6 54.1 L112.1 41.6 A5.5 5.5 0 0 1 119.9 49.4 L107.4 61.9 Z" />
-    <path
-        class="pip-ink pip-paper"
-        d="M96.5 75 a3.8 3.8 0 0 1 0 -7.6 a3.8 3.8 0 0 1 0 -7.6 a3.8 3.8 0 0 1 0 -7.6 H108.5 Q114.5 52.2 114.5 58.2 V69 Q114.5 75 108.5 75 Z"
-    />`;
-
-/* A cup held up at head height, sized to read as a cup. */
-const ARMS_TROPHY = `${ARM_LEFT_REST}
-    <path class="pip-ink" d="M85 84 Q99 82 102 74" />
-    <circle class="pip-ink pip-paper" cx="103" cy="68" r="7" />
-    <path class="pip-ink" d="M96 60 H110" />
-    <path class="pip-ink" d="M103 60 V54" />
-    <path class="pip-ink" d="M96 36 Q87 36 87 43 Q87 50 95 51" />
-    <path class="pip-ink" d="M110 36 Q119 36 119 43 Q119 50 111 51" />
-    <path class="pip-ink pip-pencil" d="M95 34 H111 V44 Q111 54 103 54 Q95 54 95 44 Z" />`;
-
-/* Both arms up and out in a waking-up stretch. */
-const ARMS_STRETCH = `
-    <path class="pip-ink" d="M55 84 Q40 74 36 60" />
-    <circle class="pip-ink pip-paper" cx="35" cy="54" r="7" />
-    <path class="pip-ink" d="M85 84 Q100 74 104 60" />
-    <circle class="pip-ink pip-paper" cx="105" cy="54" r="7" />`;
-
-/* Draw the mug pose. */
-const ARMS_MUG = `${ARM_LEFT_REST}
-    <path class="pip-ink" d="M85 84 Q99 82 102 74" />
-    <circle class="pip-ink pip-paper" cx="103" cy="68" r="7" />
-    <path class="pip-ink" d="M114 48 Q122 48 122 55 Q122 62 114 62" />
-    <path class="pip-ink pip-paper" d="M97 42 H114 V58 Q114 64 105.5 64 Q97 64 97 58 Z" />
-    <path class="pip-ink" d="M102 36 q5 -4 0 -9" />
-    <path class="pip-ink" d="M110 36 q5 -4 0 -9" />`;
-
-/* Draw the finished-job pose with hanging arms and sweat drops. */
-const ARMS_BREATHER = `
-    <path class="pip-ink" d="M55 84 Q42 94 44 104" />
-    <path class="pip-ink" d="M85 84 Q98 94 96 104" />
-    <ellipse class="pip-drop" cx="100" cy="30" rx="4.2" ry="5.6" />
-    <ellipse class="pip-drop" cx="108" cy="45" rx="2.8" ry="3.8" />`;
-
-/* Draw the dozing pose. The sleep marker stays inside the right edge of the
-   leaning figure. */
-const ARMS_DOZE = `
-    <path class="pip-ink" d="M55 84 Q47 94 53 101" />
-    <path class="pip-ink" d="M85 84 Q93 94 87 101" />
-    <path class="pip-ink insight-reaction-zzz" d="M92 26 h14 l-14 16 h14" />`;
-
-/* Draw the pointing pose and its arrow. */
-const ARMS_POINT = `${ARM_LEFT_REST}
-    <path class="pip-ink" d="M85 84 Q101 82 108 76" />
-    <circle class="pip-ink pip-paper" cx="110" cy="72" r="6" />
-    <path class="pip-ink" d="M96 46 Q110 38 119 46" />
-    <path class="pip-ink" d="M114 40 L120 46 L114 52" />`;
-
-/* Draw the high-five pose. Fingers are drawn before the palm, so the palm
-   covers their joins. */
-const ARMS_HIGH_FIVE = `${ARM_LEFT_REST}
-    <path class="pip-ink" d="M85 84 Q102 80 105 70" />
-    <path class="pip-ink pip-paper" d="M98 58 V46 Q98 42 101 42 Q104 42 104 46 V58 Z" />
-    <path class="pip-ink pip-paper" d="M104 58 V42 Q104 38 107 38 Q110 38 110 42 V58 Z" />
-    <path class="pip-ink pip-paper" d="M110 58 V46 Q110 42 113 42 Q116 42 116 46 V58 Z" />
-    <circle class="pip-ink pip-paper" cx="106" cy="62" r="9" />`;
-
-/* Draw the raised-fist pose and motion marks. */
-const ARMS_PUNCH = `${ARM_LEFT_REST}
-    <path class="pip-ink" d="M85 85 Q101 80 101 62" />
-    <circle class="pip-ink pip-paper" cx="101" cy="52" r="9" />
-    <path class="pip-ink" d="M108 33 l5 -8" />
-    <path class="pip-ink" d="M112 42 l8 -6" />
-    <path class="pip-ink" d="M114 52 l9 -3" />`;
-
-/* Draw the speech pose. */
-const ARMS_SPEECH = `${ARMS_REST}
-    <path
-        class="pip-ink pip-paper"
-        d="M96 14 H116 Q121 14 121 19 V29 Q121 34 116 34 H106 L99 40 V34 H96 Q91 34 91 29 V19 Q91 14 96 14 Z"
-    />
-    <circle class="pip-eye" cx="99" cy="24" r="2.2" />
-    <circle class="pip-eye" cx="106" cy="24" r="2.2" />
-    <circle class="pip-eye" cx="113" cy="24" r="2.2" />`;
-
-/* Upright unless the pose leans; the doze tips into the card's edge. */
-const UPRIGHT = "rotate(0 70 96)";
-const LEAN_RIGHT = "rotate(8 70 96)";
+import { PIP_BLINK } from "../../shared/ui/pip-parts.js";
 
 /**
- * Assemble one pose from its interchangeable parts.
- * @param {string} brows - Brow markup.
- * @param {string} eyes - Eye markup.
- * @param {string} mouth - Mouth markup.
- * @param {string} arms - Arm and prop markup, drawn over the jacket.
- * @param {string} [lean] - Transform for the whole figure.
- * @returns {{ body: string, lean: string }} A ready-to-stamp pose.
- */
-function pose(brows, eyes, mouth, arms, lean = UPRIGHT) {
-    return {
-        body: `${PIP_BUST}${brows}${eyes}${PIP_NOSE}${mouth}${PIP_HAIR}${PIP_TORSO}${arms}`,
-        lean,
-    };
-}
-
-/* Use the neutral pose when the card id is unknown. */
-const FALLBACK_POSE = pose(PIP_BROWS_HAPPY, EYES_OPEN, MOUTH_SMILE, ARMS_REST);
-
-/**
- * Poses keyed by the insight ids generated in features/analytics/insights.js.
- * Every id that file can emit has an entry here; anything else falls back. The
- * table is a Map, so keys such as "constructor" or "toString" miss rather than
- * matching Object.prototype members.
- * @type {Map<unknown, {body: string, lean: string}>}
+ * Pose names keyed by the insight ids in features/analytics/insights.js. A Map
+ * lookup misses keys such as "constructor", so they get the read pose.
+ * @type {Map<unknown, string>}
  */
 const POSES = new Map([
-    ["early-bird", pose(PIP_BROWS_HAPPY, EYES_HAPPY, MOUTH_ROUND, ARMS_STRETCH)],
-    ["night-owl", pose(BROWS_SLEEPY, EYES_OPEN, MOUTH_SMILE, ARMS_MUG)],
-    ["steady-pace", pose(PIP_BROWS_HAPPY, EYES_OPEN, MOUTH_SMILE, ARMS_THUMBS_UP)],
-    ["trending-up", pose(BROWS_PROUD, EYES_OPEN, PIP_MOUTH_GRIN, ARMS_FLEX)],
-    ["slowing", pose(BROWS_SLEEPY, EYES_HAPPY, MOUTH_SMILE, ARMS_BREATHER)],
-    ["topic-shift", pose(PIP_BROWS_HAPPY, EYES_OPEN, MOUTH_SMILE, ARMS_POINT)],
-    ["engagement-shift", pose(PIP_BROWS_HAPPY, EYES_OPEN, MOUTH_SMILE, ARMS_SPEECH)],
-    ["quiet-stretch", pose(BROWS_SLEEPY, EYES_ASLEEP, MOUTH_ROUND, ARMS_DOZE, LEAN_RIGHT)],
-    ["super-engager", pose(PIP_BROWS_HAPPY, EYES_OPEN, PIP_MOUTH_GRIN, ARMS_HIGH_FIVE)],
-    ["topic-master", pose(PIP_BROWS_HAPPY, EYES_OPEN, PIP_MOUTH_GRIN, ARMS_TROPHY)],
-    ["streak", pose(BROWS_PROUD, EYES_OPEN, PIP_MOUTH_GRIN, ARMS_PUNCH)],
-    ["weekday", pose(PIP_BROWS_HAPPY, EYES_OPEN, MOUTH_SMILE, ARMS_THUMBS_UP)],
+    ["early-bird", "stretch"],
+    ["night-owl", "coffee"],
+    ["steady-pace", "thumbs-up"],
+    ["trending-up", "flex"],
+    ["slowing", "breather"],
+    ["topic-shift", "point"],
+    ["engagement-shift", "discuss"],
+    ["quiet-stretch", "doze"],
+    ["super-engager", "high-five"],
+    ["topic-master", "trophy"],
+    ["streak", "fist-pump"],
+    ["weekday", "thumbs-up"],
 ]);
 
 /**
- * Build a decorative reaction from the pose table.
- * Unknown IDs use the neutral pose. The SVG is hidden from assistive
- * technology, excluded from layout, and does not receive pointer events.
- * @param {unknown} insightId - The `id` on the insight the card was built from.
- * @returns {string} SVG markup for the card's corner.
+ * Build the decorative Pip for an insight card. Unknown ids get the read pose.
+ * Only pose names from POSES reach the markup. The doze pose leans right. The
+ * doze and stretch poses have closed eyes and get no blink layer.
+ * @param {unknown} insightId - The insight's id from the analytics rules.
+ * @returns {string} Decorative SVG for the corner of an insight card.
  */
 export function buildInsightReaction(insightId) {
-    const chosen = POSES.get(insightId) || FALLBACK_POSE;
-    return `<svg
-        class="insight-reaction"
-        viewBox="${REACTION_VIEWBOX}"
-        aria-hidden="true"
-        focusable="false"
-    ><g filter="url(#pipWobble)"><g transform="${chosen.lean}"><g class="pip-bob">${chosen.body}
-    </g></g></g></svg>`;
+    const pose = POSES.get(insightId) ?? "read";
+    const lean = pose === "doze" ? 8 : 0;
+    const eyes = pose === "doze" || pose === "stretch" ? "" : PIP_BLINK;
+    return `<svg class="insight-reaction" viewBox="13 0 126 126" aria-hidden="true" focusable="false">
+        <g filter="url(#pipWobble)">
+            <g transform="rotate(${lean} 70 96)">
+                <g class="pip-bob"><use href="#pip-pose-${pose}" />${eyes}</g>
+            </g>
+        </g>
+    </svg>`;
 }

@@ -133,7 +133,7 @@ test("Save-Data gets the lite tier, creates no WebGL context, and animates only 
     expect(filtered).toEqual([]);
 });
 
-test("above lite, probes WebGL once and runs the heavier moves", async ({ page }) => {
+test("above lite, probes WebGL once", async ({ page }) => {
     await countWebglRequests(page);
     // The auto tier probes WebGL only when the device could reach rich. Cores and memory
     // are overridden so the result does not depend on the runner.
@@ -149,12 +149,6 @@ test("above lite, probes WebGL once and runs the heavier moves", async ({ page }
     });
     const tier = await openAndReadTier(page);
     test.skip(tier === "lite", "this runner's own signals already pick lite");
-    // Above lite, the home screen also runs repaint-heavy animations.
-    await expect
-        .poll(async () =>
-            (await readAnimatedProperties(page)).some((name) => !isCompositorOnly(name)),
-        )
-        .toBe(true);
     const probes = await readWebglRequests(page);
     expect(probes).toBeGreaterThan(0);
     expect(probes).toBeLessThanOrEqual(2);

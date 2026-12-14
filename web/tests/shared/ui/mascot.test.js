@@ -5,8 +5,8 @@ import { mockMatchMedia, resetDom, setupDom } from "../../helpers/dom.js";
 /* Mirrors the timings in mascot.js, which does not export them. */
 const SPLAT_LIFETIME_MS = 800;
 const CHEER_MS = 1700;
-const STAPLE_MS = 1700;
-const ERASER_MS = 1700;
+const REPORT_MS = 1700;
+const RESET_MS = 1700;
 
 /* Record document listeners so teardown removes them between tests. */
 const boundListeners = [];
@@ -86,9 +86,9 @@ describe("mascot", () => {
             <button class="primary-btn" id="primary">Go</button>
             <button class="download-btn" id="download">Download</button>
             <button id="plain">Plain</button>
-            <svg class="pip-cheer" id="cleanCheer" hidden></svg>
-            <svg class="pip-staple" id="pdfStaple" hidden></svg>
-            <svg class="pip-eraser" id="clearEraser" hidden></svg>
+            <svg class="pip-cheer" id="cleanCheer" hidden><use href="#pip-pose-clean" /></svg>
+            <svg class="pip-report" id="pdfReport" hidden></svg>
+            <svg class="pip-reset" id="clearReset" hidden></svg>
         `);
         recordListeners();
     });
@@ -208,7 +208,7 @@ describe("mascot", () => {
             vi.useFakeTimers();
             const { celebrateDownload } = await loadMascot();
 
-            celebrateDownload();
+            celebrateDownload("csv");
 
             const cheer = document.getElementById("cleanCheer");
             expect(cheer.hasAttribute("hidden")).toBe(false);
@@ -224,9 +224,12 @@ describe("mascot", () => {
             vi.useFakeTimers();
             const { celebrateDownload } = await loadMascot();
 
-            celebrateDownload();
+            const artwork = document.querySelector("#cleanCheer use");
+            celebrateDownload("xlsx");
+            expect(artwork.getAttribute("href")).toBe("#pip-pose-workbook");
             vi.advanceTimersByTime(500);
-            celebrateDownload();
+            celebrateDownload("csv");
+            expect(artwork.getAttribute("href")).toBe("#pip-pose-clean");
             vi.advanceTimersByTime(CHEER_MS - 400);
 
             const cheer = document.getElementById("cleanCheer");
@@ -243,62 +246,62 @@ describe("mascot", () => {
             const { celebrateDownload } = await loadMascot();
             setupDom("");
 
-            expect(() => celebrateDownload()).not.toThrow();
+            expect(() => celebrateDownload("csv")).not.toThrow();
         });
 
         it("does nothing when reduced motion is requested", async () => {
             mockMatchMedia(true);
             const { celebrateDownload } = await loadMascot();
 
-            celebrateDownload();
+            celebrateDownload("csv");
 
             expect(document.getElementById("cleanCheer").hasAttribute("hidden")).toBe(true);
         });
     });
 
-    describe("celebrateStaple", () => {
-        it("shows the staple, then hides it again", async () => {
+    describe("celebrateReport", () => {
+        it("shows the report pose, then hides it again", async () => {
             vi.useFakeTimers();
-            const { celebrateStaple } = await loadMascot();
+            const { celebrateReport } = await loadMascot();
 
-            celebrateStaple();
+            celebrateReport();
 
-            const staple = document.getElementById("pdfStaple");
-            expect(staple.hasAttribute("hidden")).toBe(false);
-            expect(staple.classList.contains("is-stapling")).toBe(true);
+            const report = document.getElementById("pdfReport");
+            expect(report.hasAttribute("hidden")).toBe(false);
+            expect(report.classList.contains("is-reporting")).toBe(true);
 
-            vi.advanceTimersByTime(STAPLE_MS);
+            vi.advanceTimersByTime(REPORT_MS);
 
-            expect(staple.hasAttribute("hidden")).toBe(true);
-            expect(staple.classList.contains("is-stapling")).toBe(false);
+            expect(report.hasAttribute("hidden")).toBe(true);
+            expect(report.classList.contains("is-reporting")).toBe(false);
         });
 
         it("keeps each moment on its own timer", async () => {
             vi.useFakeTimers();
-            const { celebrateDownload, celebrateStaple } = await loadMascot();
+            const { celebrateDownload, celebrateReport } = await loadMascot();
 
-            celebrateDownload();
+            celebrateDownload("csv");
             vi.advanceTimersByTime(400);
-            celebrateStaple();
+            celebrateReport();
             vi.advanceTimersByTime(CHEER_MS - 400);
 
             // Each moment has its own timer. The cheer, started first, has ended,
-            // and the staple is still running.
+            // and the report pose is still showing.
             expect(document.getElementById("cleanCheer").hasAttribute("hidden")).toBe(true);
-            expect(document.getElementById("pdfStaple").hasAttribute("hidden")).toBe(false);
+            expect(document.getElementById("pdfReport").hasAttribute("hidden")).toBe(false);
         });
 
         it("does nothing when reduced motion is requested", async () => {
             mockMatchMedia(true);
-            const { celebrateStaple } = await loadMascot();
+            const { celebrateReport } = await loadMascot();
 
-            celebrateStaple();
+            celebrateReport();
 
-            expect(document.getElementById("pdfStaple").hasAttribute("hidden")).toBe(true);
+            expect(document.getElementById("pdfReport").hasAttribute("hidden")).toBe(true);
         });
     });
 
-    describe("the eraser sweep", () => {
+    describe("the reset pose", () => {
         it("runs when a wipe has actually gone through", async () => {
             vi.useFakeTimers();
             const { initMascot, DataCache } = await loadMascot();
@@ -306,14 +309,14 @@ describe("mascot", () => {
 
             DataCache.notify({ type: "storageCleared" });
 
-            const eraser = document.getElementById("clearEraser");
-            expect(eraser.hasAttribute("hidden")).toBe(false);
-            expect(eraser.classList.contains("is-erasing")).toBe(true);
+            const reset = document.getElementById("clearReset");
+            expect(reset.hasAttribute("hidden")).toBe(false);
+            expect(reset.classList.contains("is-resetting")).toBe(true);
 
-            vi.advanceTimersByTime(ERASER_MS);
+            vi.advanceTimersByTime(RESET_MS);
 
-            expect(eraser.hasAttribute("hidden")).toBe(true);
-            expect(eraser.classList.contains("is-erasing")).toBe(false);
+            expect(reset.hasAttribute("hidden")).toBe(true);
+            expect(reset.classList.contains("is-resetting")).toBe(false);
         });
 
         it("ignores every other cache notification", async () => {
@@ -322,7 +325,7 @@ describe("mascot", () => {
 
             DataCache.notify({ type: "filesChanged" });
 
-            expect(document.getElementById("clearEraser").hasAttribute("hidden")).toBe(true);
+            expect(document.getElementById("clearReset").hasAttribute("hidden")).toBe(true);
         });
 
         it("stays out of the way when reduced motion is requested", async () => {
@@ -332,7 +335,7 @@ describe("mascot", () => {
 
             DataCache.notify({ type: "storageCleared" });
 
-            expect(document.getElementById("clearEraser").hasAttribute("hidden")).toBe(true);
+            expect(document.getElementById("clearReset").hasAttribute("hidden")).toBe(true);
         });
     });
 });

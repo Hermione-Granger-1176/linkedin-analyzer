@@ -13,7 +13,7 @@ import { captureError } from "../../platform/observability/sentry.js";
 import { DataCache } from "../../platform/persistence/data-cache.js";
 import { downloadBlob } from "../../shared/ui/download.js";
 import { LoadingOverlay } from "../../shared/ui/loading-overlay.js";
-import { celebrateStaple } from "../../shared/ui/mascot.js";
+import { celebrateReport } from "../../shared/ui/mascot.js";
 
 import { hasExportableData } from "./availability.js";
 import { ExportRefusal } from "./refusal.js";
@@ -474,7 +474,7 @@ export const PdfExport = (() => {
         // Celebrates after the download is triggered. Kept outside the catch, so a
         // celebration error does not mark the export as failed.
         if (downloaded) {
-            celebrateStaple();
+            celebrateReport();
         }
     }
 

@@ -21,7 +21,7 @@ vi.mock("../../../src/shared/ui/loading-overlay.js", () => ({
 }));
 
 vi.mock("../../../src/shared/ui/mascot.js", () => ({
-    celebrateStaple: vi.fn(),
+    celebrateReport: vi.fn(),
 }));
 
 vi.mock("../../../src/features/export/availability.js", () => ({
@@ -98,7 +98,7 @@ let terminateThreadsWorker;
 let terminateMessagesWorker;
 let terminateConnectionsWorker;
 let captureError;
-let celebrateStaple;
+let celebrateReport;
 let DataCache;
 let LoadingOverlay;
 let ExportRefusal;
@@ -136,7 +136,7 @@ async function loadModules() {
     ({ captureError } = await import("../../../src/platform/observability/sentry.js"));
     ({ DataCache } = await import("../../../src/platform/persistence/data-cache.js"));
     ({ LoadingOverlay } = await import("../../../src/shared/ui/loading-overlay.js"));
-    ({ celebrateStaple } = await import("../../../src/shared/ui/mascot.js"));
+    ({ celebrateReport } = await import("../../../src/shared/ui/mascot.js"));
     ({ ExportRefusal, MESSAGES_TOO_LARGE_FOR_CONTENTS } = await import(
         "../../../src/features/export/refusal.js"
     ));
@@ -606,16 +606,16 @@ describe("PdfExport", () => {
         expect(document.activeElement).toBe(ui().trigger);
     });
 
-    it("marks a finished export with the mascot's staple", async () => {
+    it("shows the mascot's report pose after a finished export", async () => {
         ui().trigger.click();
         ui().confirm.click();
 
-        await vi.waitFor(() => expect(celebrateStaple).toHaveBeenCalledTimes(1), SETTLE);
+        await vi.waitFor(() => expect(celebrateReport).toHaveBeenCalledTimes(1), SETTLE);
         // The dialog is closed first, so the moment plays over the page.
         expect(ui().backdrop.hidden).toBe(true);
     });
 
-    it("leaves the staple alone when the export failed", async () => {
+    it("leaves the report pose alone when the export failed", async () => {
         // Applies to one call only, since clearAllMocks() keeps implementations.
         renderPdfDocument.mockImplementationOnce(() => {
             throw new Error("layout failed");
@@ -625,10 +625,10 @@ describe("PdfExport", () => {
         ui().confirm.click();
         await vi.waitFor(() => expect(ui().error.textContent).not.toBe(""), SETTLE);
 
-        expect(celebrateStaple).not.toHaveBeenCalled();
+        expect(celebrateReport).not.toHaveBeenCalled();
     });
 
-    it("leaves the staple alone when the export was cancelled", async () => {
+    it("leaves the report pose alone when the export was cancelled", async () => {
         let release = null;
         collectExportData.mockReturnValueOnce(
             new Promise((resolve) => {
@@ -643,7 +643,7 @@ describe("PdfExport", () => {
         release({ ...DOCUMENT_MODEL, generatedAt: new Date(2026, 6, 31) });
         await runPendingTasks();
 
-        expect(celebrateStaple).not.toHaveBeenCalled();
+        expect(celebrateReport).not.toHaveBeenCalled();
     });
 
     it("names the file after the generation date", async () => {

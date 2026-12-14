@@ -40,10 +40,11 @@ describe("buildTutorialMascot()", () => {
         expect(mascot.querySelectorAll("a, button, input, [tabindex]").length).toBe(0);
     });
 
-    it("draws in the app's ink so the poses follow the theme", () => {
+    it("draws the point and welcome poses with blinking eyes", () => {
         const mascot = buildTutorialMascot();
 
-        expect(mascot.querySelectorAll(".pip-ink").length).toBeGreaterThan(0);
+        expect(mascot.querySelector('[href="#pip-pose-point"]')).not.toBeNull();
+        expect(mascot.querySelector('[href="#pip-pose-welcome"]')).not.toBeNull();
         expect(mascot.querySelector(".pip-blink")).not.toBeNull();
     });
 });

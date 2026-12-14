@@ -1,11 +1,11 @@
 /* Pip styles.
 
-   SVG definitions shared by multiple poses live in web/index.html. One-use poses
-   remain inline. JavaScript-built poses use the same pip-* classes.
+   The poses and their parts are SVG definitions in web/index.html. Placements
+   draw a pose with <use>, including the ones JavaScript builds. The hero builds
+   Pip from the parts instead.
 
-   This file owns Pip's shared styling and animation rules, along with the
-   remaining pose placements. Feature stylesheets own feature-specific
-   placements and surrounding layout. */
+   This file owns Pip's ink, idle and one-shot animations, and the placements
+   below. Feature stylesheets own feature-specific placements and layout. */
 
 /* Hide shared SVG definitions without affecting layout. */
 .pip-defs {
@@ -46,14 +46,9 @@
     fill: var(--accent-yellow);
 }
 
-.pip-tongue {
-    fill: var(--accent-red);
-    fill-opacity: 0.6;
-}
-
-.pip-shaving {
-    fill: var(--accent-yellow);
-    fill-opacity: 0.8;
+/* The doze pose's sleep letters. */
+.pip-zzz {
+    fill: var(--accent-blue);
 }
 
 .pip-eye {
@@ -77,11 +72,6 @@
     stroke-linecap: round;
 }
 
-/* Use a heavier stroke for the brows. */
-.pip-brow {
-    stroke-width: 3.9;
-}
-
 .pip-cord {
     fill: none;
     stroke: var(--accent-yellow);
@@ -89,28 +79,8 @@
     stroke-linecap: round;
 }
 
-.pip-aglet {
-    fill: var(--accent-yellow);
-    stroke: var(--text-primary);
-    stroke-width: 1.2;
-}
-
-.pip-drop {
-    fill: var(--accent-blue);
-    fill-opacity: 0.55;
-    stroke: var(--accent-blue);
-    stroke-width: 1.6;
-}
-
-.pip-speed line {
-    stroke: var(--text-primary);
-    stroke-width: 2.4;
-    stroke-linecap: round;
-    opacity: 0.5;
-}
-
-/* Idle loops, which run infinitely. One-shot animations must stay finite, since
-   the screenshot harness waits for them to end. */
+/* Idle loops run forever. One-shot animations must end, because the screenshot
+   harness waits for them to finish. */
 
 .pip-bob {
     transform-box: fill-box;
@@ -122,74 +92,6 @@
     transform-box: fill-box;
     transform-origin: center;
     animation: pip-blink 5.2s ease-in-out infinite;
-}
-
-.pip-flick {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-    animation: pip-flick 3.6s ease-in-out infinite;
-}
-
-.pip-wave {
-    transform-box: fill-box;
-    transform-origin: 14% 92%;
-    animation: pip-wave 1.5s ease-in-out infinite;
-}
-
-.pip-scribble {
-    transform-box: fill-box;
-    transform-origin: 8% 22%;
-    animation: pip-scribble 0.32s ease-in-out infinite;
-}
-
-.pip-tremble {
-    transform-box: fill-box;
-    transform-origin: 50% 90%;
-    animation: pip-tremble 0.42s ease-in-out infinite;
-}
-
-.pip-peek {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-    animation: pip-peek 5.4s ease-in-out infinite;
-}
-
-.pip-sweat {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: pip-sweat 2.4s ease-in-out infinite;
-}
-
-.pip-drift {
-    transform-box: fill-box;
-    transform-origin: center;
-    animation: pip-drift 1.7s ease-in infinite;
-}
-
-.pip-speed line {
-    animation: pip-speed 0.55s ease-in-out infinite;
-}
-
-.pip-speed line:nth-child(2) {
-    animation-delay: 0.12s;
-}
-
-.pip-speed line:nth-child(3) {
-    animation-delay: 0.24s;
-}
-
-.pip-mark {
-    stroke-dasharray: 120;
-    stroke-dashoffset: 120;
-    animation: pip-mark-sweep 2.6s ease-in-out infinite;
-}
-
-.pip-mark-2 {
-    animation-delay: 0.35s;
-}
-
-.pip-mark-3 {
-    animation-delay: 0.7s;
 }
 
 @keyframes pip-bob {
@@ -214,16 +116,6 @@
     }
 }
 
-@keyframes pip-flick {
-    0%,
-    100% {
-        transform: rotate(0deg);
-    }
-    50% {
-        transform: rotate(-2.5deg) translateY(-1px);
-    }
-}
-
 @keyframes pip-wave {
     0%,
     100% {
@@ -231,90 +123,6 @@
     }
     50% {
         transform: rotate(16deg);
-    }
-}
-
-@keyframes pip-scribble {
-    0%,
-    100% {
-        transform: rotate(-5deg) translate(0, 0);
-    }
-    50% {
-        transform: rotate(6deg) translate(2px, -1px);
-    }
-}
-
-@keyframes pip-tremble {
-    0%,
-    100% {
-        transform: translateX(-1.2px) rotate(-1deg);
-    }
-    50% {
-        transform: translateX(1.2px) rotate(1deg);
-    }
-}
-
-@keyframes pip-peek {
-    0%,
-    18%,
-    100% {
-        transform: translateY(6px);
-    }
-    40%,
-    80% {
-        transform: translateY(-2px);
-    }
-}
-
-@keyframes pip-sweat {
-    0%,
-    45% {
-        transform: translateY(0);
-        opacity: 0;
-    }
-    55% {
-        opacity: 1;
-    }
-    90%,
-    100% {
-        transform: translateY(16px);
-        opacity: 0;
-    }
-}
-
-@keyframes pip-speed {
-    0%,
-    100% {
-        opacity: 0.15;
-        transform: translateX(0);
-    }
-    50% {
-        opacity: 0.6;
-        transform: translateX(3px);
-    }
-}
-
-@keyframes pip-drift {
-    0% {
-        opacity: 0;
-        transform: translate(0, 0) rotate(0deg);
-    }
-    12% {
-        opacity: 1;
-    }
-    100% {
-        opacity: 0;
-        transform: translate(26px, -30px) rotate(160deg);
-    }
-}
-
-@keyframes pip-mark-sweep {
-    0% {
-        stroke-dashoffset: 120;
-    }
-    60%,
-    100% {
-        stroke-dashoffset: 0;
     }
 }
 
@@ -447,20 +255,11 @@
 
 /* One-shot moves. */
 
-/* Animate the fist pump after a successful clean export. */
+/* Animate the jump after a successful clean export. */
 .is-cheering .pip-jump {
     transform-box: fill-box;
     transform-origin: 50% 100%;
     animation: pip-cheer-jump 0.85s ease-in-out;
-}
-
-.pip-arm {
-    transform-box: fill-box;
-    transform-origin: 12% 8%;
-}
-
-.is-cheering .pip-arm {
-    animation: pip-cheer-arm 0.85s ease-in-out;
 }
 
 @keyframes pip-cheer-jump {
@@ -476,17 +275,6 @@
     }
     82% {
         transform: translateY(2px) scaleY(0.97);
-    }
-}
-
-@keyframes pip-cheer-arm {
-    0%,
-    100% {
-        transform: rotate(0deg);
-    }
-    40%,
-    70% {
-        transform: rotate(-56deg);
     }
 }
 
@@ -590,13 +378,9 @@
     animation: pip-idle-yawn-mouth 2.4s ease-in-out;
 }
 
-/* Animate the wake-up blink and hair shake. */
+/* Animate the wake-up blink. */
 .pip-hero.is-waking .pip-blink {
     animation: pip-wake-blink 0.62s ease-in-out;
-}
-
-.pip-hero.is-waking .pip-flick {
-    animation: pip-wake-shake 0.62s ease-in-out;
 }
 
 @keyframes pip-idle-yawn {
@@ -645,25 +429,8 @@
     }
 }
 
-@keyframes pip-wake-shake {
-    0%,
-    100% {
-        transform: rotate(0deg);
-    }
-    20% {
-        transform: rotate(-5deg);
-    }
-    45% {
-        transform: rotate(4deg);
-    }
-    70% {
-        transform: rotate(-2.2deg);
-    }
-}
-
-/* Upload catch. features/upload/mascot.js selects the data-pose value. The
-   catcher body, arms, and mouth are inline in web/index.html; only the open
-   hands reuse shared definitions. */
+/* Upload catch. features/upload/mascot.js sets data-pose to ready or catch,
+   and each value shows its pose. */
 
 .pip-catcher {
     pointer-events: none;
@@ -696,7 +463,7 @@
     animation: pip-catch-hug 0.9s ease-in-out;
 }
 
-/* Fades the wrapper, leaving the body's hug transform free. */
+/* Fade the wrapper. The body keeps its own transform for the hug. */
 .pip-catcher[data-pose="catch"] {
     animation: pip-catch-away 1.05s ease-in forwards;
 }
@@ -753,18 +520,18 @@
 /* Export and clear animations. shared/ui/mascot.js adds the state classes.
    playOneShot hides these elements when the finite animation ends. */
 
-.pip-staple,
-.pip-eraser {
+.pip-report,
+.pip-reset {
     pointer-events: none;
 }
 
-.pip-staple[hidden],
-.pip-eraser[hidden] {
+.pip-report[hidden],
+.pip-reset[hidden] {
     display: none;
 }
 
-/* Place the staple below the fixed corner buttons. */
-.pip-staple {
+/* Place the PDF report pose below the fixed corner buttons. */
+.pip-report {
     position: fixed;
     top: calc(var(--space-lg) + var(--corner-btn-size) + var(--space-sm));
     right: var(--space-lg);
@@ -773,12 +540,12 @@
     z-index: 200;
 }
 
-/* Position the eraser above the Files action row without changing its layout. */
+/* Place the clear-data pose above the Files action row without changing its layout. */
 .upload-status-card .action-buttons {
     position: relative;
 }
 
-.pip-eraser {
+.pip-reset {
     position: absolute;
     right: 0;
     bottom: calc(100% + var(--space-xs));
@@ -788,8 +555,8 @@
 
 /* Use the same entry and exit animation for all three moments. */
 .pip-cheer.is-cheering,
-.pip-staple.is-stapling,
-.pip-eraser.is-erasing {
+.pip-report.is-reporting,
+.pip-reset.is-resetting {
     animation: pip-moment-in 1.4s ease-in-out forwards;
 }
 
@@ -809,347 +576,22 @@
     }
 }
 
-/* Animate the staple sheets, jaw, check marks, and page corner. */
-
-.pip-sheet {
-    transform-box: fill-box;
-    transform-origin: 50% 50%;
-}
-
-.is-stapling .pip-sheet-left {
-    animation: pip-staple-square-left 1.4s ease-out forwards;
-}
-
-.is-stapling .pip-sheet-right {
-    animation: pip-staple-square-right 1.4s ease-out forwards;
-}
-
-/* Pivot the pressing arm at the shoulder. */
-.pip-press {
-    transform-box: fill-box;
-    transform-origin: 0% 67%;
-}
-
-.is-stapling .pip-press {
-    animation: pip-staple-press 1.4s ease-in-out forwards;
-}
-
-/* Pivot the stapler jaw at its left end. */
-.pip-jaw {
-    transform-box: fill-box;
-    transform-origin: 5% 90%;
-}
-
-.is-stapling .pip-jaw {
-    animation: pip-staple-jaw 1.4s ease-in-out forwards;
-}
-
-.pip-chk {
-    transform-box: fill-box;
-    transform-origin: 0% 50%;
-    opacity: 0;
-}
-
-.is-stapling .pip-chk {
-    animation: pip-staple-chk 1.4s ease-out forwards;
-}
-
-.is-stapling .pip-flutter {
-    animation: pip-staple-flutter 1.4s ease-in forwards;
-}
-
-@keyframes pip-staple-square-left {
-    0%,
-    6% {
-        transform: translateX(-5px) rotate(-4deg);
-    }
-    36%,
-    100% {
-        transform: translateX(0) rotate(0deg);
-    }
-}
-
-@keyframes pip-staple-square-right {
-    0%,
-    6% {
-        transform: translateX(5px) rotate(3deg);
-    }
-    36%,
-    100% {
-        transform: translateX(0) rotate(0deg);
-    }
-}
-
-@keyframes pip-staple-press {
-    0%,
-    40% {
-        transform: rotate(-3deg);
-    }
-    50%,
-    60% {
-        transform: rotate(1.6deg);
-    }
-    72%,
-    100% {
-        transform: rotate(-1deg);
-    }
-}
-
-@keyframes pip-staple-jaw {
-    0%,
-    40% {
-        transform: rotate(-8deg);
-    }
-    50%,
-    62% {
-        transform: rotate(0deg);
-    }
-    74%,
-    100% {
-        transform: rotate(-4deg);
-    }
-}
-
-@keyframes pip-staple-chk {
-    0%,
-    46% {
-        opacity: 0;
-        transform: scale(0.4);
-    }
-    54% {
-        opacity: 1;
-        transform: scale(1);
-    }
-    72%,
-    100% {
-        opacity: 0;
-        transform: scale(1.3);
-    }
-}
-
-@keyframes pip-staple-flutter {
-    0%,
-    52% {
-        opacity: 0;
-        transform: translate(0, 0) rotate(0deg);
-    }
-    60% {
-        opacity: 1;
-    }
-    100% {
-        opacity: 0;
-        transform: translate(12px, -20px) rotate(150deg);
-    }
-}
-
-/* Animate two eraser passes, then the dust-off pose. */
-
-/* Pivot the scrubbing arm at the shoulder. */
-.pip-scrub {
-    transform-box: fill-box;
-    transform-origin: 0% 0%;
-}
-
-.is-erasing .pip-scrub {
-    animation: pip-eraser-sweep 1.4s ease-in-out forwards;
-}
-
-.is-erasing .pip-erase {
-    animation: pip-eraser-swap 1.4s ease-out forwards;
-}
-
-.pip-dust {
-    opacity: 0;
-}
-
-.is-erasing .pip-dust {
-    animation: pip-eraser-dust 1.4s ease-out forwards;
-}
-
-.pip-pat {
-    transform-box: fill-box;
-    transform-origin: center;
-}
-
-.is-erasing .pip-pat {
-    animation: pip-eraser-pat 1.4s ease-in-out forwards;
-}
-
-/* Set the dash length long enough to cover each erase mark. */
-.pip-erase-mark {
-    stroke-dasharray: 130;
-    stroke-dashoffset: 0;
-}
-
-.is-erasing .pip-erase-mark {
-    animation: pip-eraser-rub 1.4s ease-in-out forwards;
-}
-
-.is-erasing .pip-erase-mark-2 {
-    animation-delay: 0.12s;
-}
-
-/* Hide debris until an eraser or staple animation starts. */
-.pip-crumb,
-.pip-puff,
-.pip-flutter {
-    transform-box: fill-box;
-    transform-origin: center;
-    opacity: 0;
-}
-
-.is-erasing .pip-crumb {
-    animation: pip-eraser-crumb 1.4s ease-out forwards;
-}
-
-.is-erasing .pip-crumb-2 {
-    animation-delay: 0.07s;
-}
-
-.is-erasing .pip-crumb-3 {
-    animation-delay: 0.14s;
-}
-
-.is-erasing .pip-crumb-4 {
-    animation-delay: 0.21s;
-}
-
-.is-erasing .pip-puff {
-    animation: pip-eraser-puff 1.4s ease-out forwards;
-}
-
-.is-erasing .pip-puff-2 {
-    animation-delay: 0.06s;
-}
-
-.is-erasing .pip-puff-3 {
-    animation-delay: 0.12s;
-}
-
-@keyframes pip-eraser-sweep {
-    0% {
-        transform: rotate(-5deg);
-    }
-    16% {
-        transform: rotate(7deg);
-    }
-    32% {
-        transform: rotate(-4deg);
-    }
-    48% {
-        transform: rotate(6deg);
-    }
-    62%,
-    100% {
-        transform: rotate(0deg);
-    }
-}
-
-@keyframes pip-eraser-swap {
-    0%,
-    58% {
-        opacity: 1;
-    }
-    68%,
-    100% {
-        opacity: 0;
-    }
-}
-
-@keyframes pip-eraser-dust {
-    0%,
-    62% {
-        opacity: 0;
-    }
-    72%,
-    100% {
-        opacity: 1;
-    }
-}
-
-@keyframes pip-eraser-pat {
-    0%,
-    66% {
-        transform: translate(0, 0);
-    }
-    74% {
-        transform: translate(-4px, 3px);
-    }
-    82% {
-        transform: translate(3px, -2px);
-    }
-    90% {
-        transform: translate(-2px, 2px);
-    }
-    96%,
-    100% {
-        transform: translate(0, 0);
-    }
-}
-
-@keyframes pip-eraser-rub {
-    0%,
-    10% {
-        stroke-dashoffset: 0;
-    }
-    58%,
-    100% {
-        stroke-dashoffset: 130;
-    }
-}
-
-@keyframes pip-eraser-crumb {
-    0%,
-    20% {
-        opacity: 0;
-        transform: translate(0, 0);
-    }
-    34% {
-        opacity: 1;
-    }
-    60% {
-        opacity: 0.9;
-        transform: translate(2px, 3px);
-    }
-    78%,
-    100% {
-        opacity: 0;
-        transform: translate(4px, 6px);
-    }
-}
-
-@keyframes pip-eraser-puff {
-    0%,
-    70% {
-        opacity: 0;
-        transform: translate(0, 0);
-    }
-    80% {
-        opacity: 0.9;
-    }
-    100% {
-        opacity: 0;
-        transform: translate(10px, -12px);
-    }
-}
-
-/* Shrink the export animation below the tablet breakpoint. The eraser is
-   narrower too, so the Files card layout holds. */
+/* Shrink the PDF and clear-data poses below the tablet breakpoint. */
 @media (max-width: 768px) {
-    .pip-staple {
+    .pip-report {
         top: calc(var(--space-md) + var(--corner-btn-size) + var(--space-sm));
         right: var(--space-md);
         width: 104px;
     }
 
-    .pip-eraser {
+    .pip-reset {
         width: 116px;
     }
 }
 
-/* Reduce and reposition the eraser at phone width. */
+/* Shrink and move the clear-data pose at phone width. */
 @media (max-width: 540px) {
-    .pip-eraser {
+    .pip-reset {
         right: calc(-1 * var(--space-lg));
         width: 92px;
     }
@@ -1198,8 +640,8 @@
     }
 }
 
-/* Empty states. Each screen's decorative pose is drawn inline in web/index.html.
-   This file controls their size, placement, and shared idle behavior. */
+/* Empty states. Each screen shows one shared pose. These rules set its size
+   and position. */
 
 .pip-peeker,
 .pip-inspector,
@@ -1229,155 +671,15 @@
     width: 139px;
 }
 
-/* Reserve extra height for the bulb above the head. */
 .pip-dreamer {
     top: -68px;
     width: 104px;
 }
 
-/* Translucent lens, so the eye shows through. */
-.pip-lens {
-    fill: var(--accent-blue);
-    fill-opacity: 0.14;
-}
-
-/* Use a heavier stroke for the lens rim. */
-.pip-rim {
-    stroke-width: 4.2;
-}
-
-.pip-glint {
-    fill: none;
-    stroke: var(--bg-secondary);
-    stroke-width: 2.6;
-    stroke-linecap: round;
-    opacity: 0.85;
-}
-
-.pip-flag {
-    fill: var(--accent-red);
-    fill-opacity: 0.8;
-}
-
-/* Draw the plane path as a dashed line. */
-/* The lite tier keeps Pip's transform and opacity moves but stops the
-   stroke-dashoffset animations. */
-:root[data-effects="lite"] .pip-mark,
-:root[data-effects="lite"] .is-erasing .pip-erase-mark,
-:root[data-effects="lite"] .pip-trail {
-    animation: none;
-}
-
-/* The lite tier drops Pip's turbulence wobble filter. CSS overrides the SVG
+/* The lite tier turns off Pip's wobble filter. This CSS rule overrides the SVG
    filter attribute. */
 :root[data-effects="lite"] [filter="url(#pipWobble)"] {
     filter: none;
-}
-
-.pip-trail {
-    fill: none;
-    stroke: var(--text-secondary);
-    stroke-width: 2.4;
-    stroke-linecap: round;
-    stroke-dasharray: 2 8;
-    opacity: 0.6;
-    animation: pip-trail-march 3s linear infinite;
-}
-
-/* Draw the unlit bulb with secondary ink and no yellow fill. */
-.pip-bulb-line {
-    fill: none;
-    stroke: var(--text-secondary);
-    stroke-width: 2.4;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.pip-bulb {
-    opacity: 0.5;
-    animation: pip-bulb-flicker 5.6s ease-in-out infinite;
-}
-
-/* Pivot the magnifying glass at the wrist. */
-.pip-scan {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-    animation: pip-scan 4.6s ease-in-out infinite;
-}
-
-/* Pivot the mailbox flag at its hinge. */
-.pip-flag-twitch {
-    transform-box: fill-box;
-    transform-origin: 100% 0%;
-    animation: pip-flag-twitch 4.2s ease-in-out infinite;
-}
-
-.pip-glide {
-    transform-box: fill-box;
-    transform-origin: 50% 50%;
-    animation: pip-glide 3.8s ease-in-out infinite;
-}
-
-@keyframes pip-scan {
-    0%,
-    100% {
-        transform: rotate(-3.5deg);
-    }
-    50% {
-        transform: rotate(3.5deg);
-    }
-}
-
-@keyframes pip-flag-twitch {
-    0%,
-    80%,
-    100% {
-        transform: rotate(0deg);
-    }
-    87% {
-        transform: rotate(-7deg);
-    }
-    93% {
-        transform: rotate(3deg);
-    }
-}
-
-/* Move the plane along the dashed path. */
-@keyframes pip-glide {
-    0%,
-    100% {
-        transform: translate(-6px, 3px) rotate(-2deg);
-    }
-    50% {
-        transform: translate(6px, -3px) rotate(2deg);
-    }
-}
-
-/* Repeat one dash and one gap without a visible seam. */
-@keyframes pip-trail-march {
-    0% {
-        stroke-dashoffset: 0;
-    }
-    100% {
-        stroke-dashoffset: -10;
-    }
-}
-
-/* Flicker the bulb without making it brighter than Pip's ink. */
-@keyframes pip-bulb-flicker {
-    0%,
-    100% {
-        opacity: 0.42;
-    }
-    38% {
-        opacity: 0.58;
-    }
-    46% {
-        opacity: 0.44;
-    }
-    62% {
-        opacity: 0.6;
-    }
 }
 
 /* Reduce empty-state poses at phone width. */
@@ -1412,66 +714,44 @@
     }
 }
 
-/* Disable mascot animations when reduced motion is requested. Keep
-   pointer-triggered card transforms. */
+/* Turn off mascot animations when the user asks for reduced motion. Stat-card
+   hover transforms still apply. */
 @media (prefers-reduced-motion: reduce) {
     .pip-bob,
     .pip-blink,
-    .pip-flick,
-    .pip-wave,
-    .pip-scribble,
-    .pip-tremble,
-    .pip-peek,
-    .pip-sweat,
-    .pip-drift,
-    .pip-speed line,
-    .pip-mark,
     .pip-cheer.is-cheering,
     .is-cheering .pip-jump,
-    .is-cheering .pip-arm,
     .hub-card:hover .hub-icon svg,
     .hub-card:focus-visible .hub-icon svg,
     .pip-hero.is-bored .pip-bob,
     .pip-hero.is-bored .pip-mouth,
     .pip-hero.is-waking .pip-blink,
-    .pip-hero.is-waking .pip-flick,
     .pip-catcher[data-pose="ready"] .pip-catch-body,
     .pip-catcher[data-pose="catch"] .pip-catch-body,
     .pip-catcher[data-pose="catch"],
-    .pip-staple.is-stapling,
-    .is-stapling .pip-sheet-left,
-    .is-stapling .pip-sheet-right,
-    .is-stapling .pip-press,
-    .is-stapling .pip-jaw,
-    .is-stapling .pip-chk,
-    .is-stapling .pip-flutter,
-    .pip-eraser.is-erasing,
-    .is-erasing .pip-scrub,
-    .is-erasing .pip-erase,
-    .is-erasing .pip-dust,
-    .is-erasing .pip-pat,
-    .is-erasing .pip-erase-mark,
-    .is-erasing .pip-crumb,
-    .is-erasing .pip-puff,
-    .pip-scan,
-    .pip-flag-twitch,
-    .pip-glide,
-    .pip-trail,
-    .pip-bulb,
+    .pip-report.is-reporting,
+    .pip-reset.is-resetting,
     .pip-splat {
         animation: none;
     }
 
-    /* Disable the gaze transition with the other reduced-motion rules. */
     .pip-gaze {
         transition: none;
     }
 
-    .pip-mark {
-        stroke-dashoffset: 0;
-    }
-
     .pip-splat {
         display: none;
+    }
+}
+
+/* Draw pose parts that use currentColor in Pip's ink, including inside buttons. */
+[filter="url(#pipWobble)"] {
+    color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .pip-salute {
+        transform-origin: 109px 65px;
+        animation: pip-wave 1.5s ease-in-out infinite;
     }
 }

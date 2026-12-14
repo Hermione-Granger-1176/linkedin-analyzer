@@ -20,8 +20,9 @@
 
 :root,
 [data-theme="light"],
-.theme-light {
-    /* Light theme. */
+.theme-light,
+[filter="url(#pipWobble)"] {
+    /* Light theme. Pip's wobble group gets these values in both themes. */
     --bg-primary: rgba(255, 253, 247, 1);
     --bg-secondary: rgba(253, 250, 245, 1);
     --bg-tertiary: rgba(255, 248, 230, 1);

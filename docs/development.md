@@ -218,6 +218,8 @@ docs/development.md
 EOF
 ```
 
+The target accepts only files Prettier formats: paths that match the `format:check` globs in `package.json`, and files that an `overrides` entry in `config/prettierrc.json` names, such as Markdown, unless `config/prettierignore` lists them. It refuses every other path, such as a `web/src` source, with exit code 2.
+
 Check the result without changing files:
 
 ```bash

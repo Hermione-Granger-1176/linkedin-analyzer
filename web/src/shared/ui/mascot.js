@@ -1,6 +1,6 @@
-/* Pip mascot interactions: click splats, the clean-export cheer, the PDF staple,
-   and the upload eraser. These animations are decorative and disabled when
-   reduced motion is requested. */
+/* Pip mascot interactions: click splats and the poses shown after a clean
+   download, a PDF export, and a data wipe. The poses are decorative and do not
+   play when the user asks for reduced motion. */
 
 import { DataCache } from "../../platform/persistence/data-cache.js";
 import { DomEvents } from "../dom-events.js";
@@ -18,8 +18,8 @@ const STORAGE_CLEARED = "storageCleared";
 /* One-shot pose configuration. Keep the durations slightly beyond the 1.4s
    pip-moment-in animation in components/mascot.css. */
 const CHEER = Object.freeze({ id: "cleanCheer", activeClass: "is-cheering", durationMs: 1700 });
-const STAPLE = Object.freeze({ id: "pdfStaple", activeClass: "is-stapling", durationMs: 1700 });
-const ERASER = Object.freeze({ id: "clearEraser", activeClass: "is-erasing", durationMs: 1700 });
+const REPORT = Object.freeze({ id: "pdfReport", activeClass: "is-reporting", durationMs: 1700 });
+const RESET = Object.freeze({ id: "clearReset", activeClass: "is-resetting", durationMs: 1700 });
 
 /** @type {Map<string, number>} */
 const momentTimers = new Map();
@@ -103,31 +103,34 @@ function playMoment(moment) {
 }
 
 /**
- * Play the fist pump next to the clean download button, then put Pip away.
- * Called when an Excel export has actually been generated and downloaded.
+ * Show the workbook pose after an Excel download or the clean pose after a CSV
+ * download, then put Pip away.
+ * @param {"xlsx" | "csv"} format - Format of the completed download.
  * @returns {void}
  */
-export function celebrateDownload() {
+export function celebrateDownload(format) {
+    const artwork = document.querySelector("#cleanCheer use");
+    artwork?.setAttribute("href", format === "xlsx" ? "#pip-pose-workbook" : "#pip-pose-clean");
     playMoment(CHEER);
 }
 
 /**
- * Staple the pages together under the export button, then put Pip away.
- * Called when a PDF has actually been built and downloaded.
+ * Show the report pose below the corner buttons, then put Pip away.
+ * Call it after a PDF has been built and downloaded.
  * @returns {void}
  */
-export function celebrateStaple() {
-    playMoment(STAPLE);
+export function celebrateReport() {
+    playMoment(REPORT);
 }
 
 /**
- * Rub the Files card clean, then put Pip away. Driven by the storage-cleared
- * event, not by the button, so the sweep follows only a completed wipe. A failed
- * clear shows its own message in the card.
+ * Show the reset pose above the Files card, then put Pip away. The
+ * storage-cleared event calls it, so it plays only after a completed wipe. A
+ * failed clear shows its own message in the card.
  * @returns {void}
  */
 function celebrateClear() {
-    playMoment(ERASER);
+    playMoment(RESET);
 }
 
 /**
@@ -141,7 +144,7 @@ export function initMascot() {
     }
     initialized = true;
     document.addEventListener("click", handleClick);
-    // Start the eraser animation after storage announces a completed clear.
+    // Show the reset pose after storage announces a completed clear.
     // The notifier catches listener errors.
     DataCache.subscribe((/** @type {{type?: unknown}} */ event) => {
         if (event.type === STORAGE_CLEARED) {

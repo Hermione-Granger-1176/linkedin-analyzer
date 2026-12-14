@@ -18,8 +18,8 @@ const STORAGE_CLEARED = "storageCleared";
 /* One-shot pose configuration. Keep the durations slightly beyond the 1.4s
    pip-moment-in animation in components/mascot.css. */
 const CHEER = Object.freeze({ id: "cleanCheer", activeClass: "is-cheering", durationMs: 1700 });
-const STAPLE = Object.freeze({ id: "pdfStaple", activeClass: "is-stapling", durationMs: 1700 });
-const ERASER = Object.freeze({ id: "clearEraser", activeClass: "is-erasing", durationMs: 1700 });
+const REPORT = Object.freeze({ id: "pdfReport", activeClass: "is-reporting", durationMs: 1700 });
+const RESET = Object.freeze({ id: "clearReset", activeClass: "is-resetting", durationMs: 1700 });
 
 /** @type {Map<string, number>} */
 const momentTimers = new Map();
@@ -119,8 +119,8 @@ export function celebrateDownload(format) {
  * Call it after a PDF has been built and downloaded.
  * @returns {void}
  */
-export function celebrateStaple() {
-    playMoment(STAPLE);
+export function celebrateReport() {
+    playMoment(REPORT);
 }
 
 /**
@@ -130,7 +130,7 @@ export function celebrateStaple() {
  * @returns {void}
  */
 function celebrateClear() {
-    playMoment(ERASER);
+    playMoment(RESET);
 }
 
 /**
@@ -144,7 +144,7 @@ export function initMascot() {
     }
     initialized = true;
     document.addEventListener("click", handleClick);
-    // Start the eraser animation after storage announces a completed clear.
+    // Show the reset pose after storage announces a completed clear.
     // The notifier catches listener errors.
     DataCache.subscribe((/** @type {{type?: unknown}} */ event) => {
         if (event.type === STORAGE_CLEARED) {

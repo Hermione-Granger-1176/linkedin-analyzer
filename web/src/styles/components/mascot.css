@@ -520,18 +520,18 @@
 /* Export and clear animations. shared/ui/mascot.js adds the state classes.
    playOneShot hides these elements when the finite animation ends. */
 
-.pip-staple,
-.pip-eraser {
+.pip-report,
+.pip-reset {
     pointer-events: none;
 }
 
-.pip-staple[hidden],
-.pip-eraser[hidden] {
+.pip-report[hidden],
+.pip-reset[hidden] {
     display: none;
 }
 
 /* Place the PDF report pose below the fixed corner buttons. */
-.pip-staple {
+.pip-report {
     position: fixed;
     top: calc(var(--space-lg) + var(--corner-btn-size) + var(--space-sm));
     right: var(--space-lg);
@@ -545,7 +545,7 @@
     position: relative;
 }
 
-.pip-eraser {
+.pip-reset {
     position: absolute;
     right: 0;
     bottom: calc(100% + var(--space-xs));
@@ -555,8 +555,8 @@
 
 /* Use the same entry and exit animation for all three moments. */
 .pip-cheer.is-cheering,
-.pip-staple.is-stapling,
-.pip-eraser.is-erasing {
+.pip-report.is-reporting,
+.pip-reset.is-resetting {
     animation: pip-moment-in 1.4s ease-in-out forwards;
 }
 
@@ -578,20 +578,20 @@
 
 /* Shrink the PDF and clear-data poses below the tablet breakpoint. */
 @media (max-width: 768px) {
-    .pip-staple {
+    .pip-report {
         top: calc(var(--space-md) + var(--corner-btn-size) + var(--space-sm));
         right: var(--space-md);
         width: 104px;
     }
 
-    .pip-eraser {
+    .pip-reset {
         width: 116px;
     }
 }
 
 /* Shrink and move the clear-data pose at phone width. */
 @media (max-width: 540px) {
-    .pip-eraser {
+    .pip-reset {
         right: calc(-1 * var(--space-lg));
         width: 92px;
     }
@@ -729,8 +729,8 @@
     .pip-catcher[data-pose="ready"] .pip-catch-body,
     .pip-catcher[data-pose="catch"] .pip-catch-body,
     .pip-catcher[data-pose="catch"],
-    .pip-staple.is-stapling,
-    .pip-eraser.is-erasing,
+    .pip-report.is-reporting,
+    .pip-reset.is-resetting,
     .pip-splat {
         animation: none;
     }

@@ -83,6 +83,18 @@ describe("buildInsightReaction", () => {
         expect(buildInsightReaction("weekday")).toContain('transform="rotate(0 70 96)"');
     });
 
+    it.each([
+        ["quiet-stretch", "doze"],
+        ["early-bird", "stretch"],
+    ])("draws %s (%s) with closed eyes and no blink layer", (id) => {
+        expect(buildInsightReaction(id)).not.toContain('class="pip-blink"');
+    });
+
+    it("adds the blink layer to poses with open eyes", () => {
+        expect(buildInsightReaction("steady-pace")).toContain('class="pip-blink"');
+        expect(buildInsightReaction("no-such-insight")).toContain('class="pip-blink"');
+    });
+
     it("renders as a single element that parses into real SVG", () => {
         const host = document.createElement("div");
         host.innerHTML = buildInsightReaction("topic-master");

@@ -9,13 +9,11 @@ import { downloadBlob } from "../../shared/ui/download.js";
 import { getConfig } from "./configs.js";
 
 /** @typedef {import("write-excel-file/browser").CellObject} CellObject */
-/**
- * A write-excel-file cell type paired with a value of that type.
- * @typedef {{type: StringConstructor, value: string}
- *     | {type: NumberConstructor, value: number}
- *     | {type: BooleanConstructor, value: boolean}
- *     | {type: DateConstructor, value: Date}} TypedCellValue
- */
+/** @typedef {{type: StringConstructor, value: string}} StringCellValue */
+/** @typedef {{type: NumberConstructor, value: number}} NumberCellValue */
+/** @typedef {{type: BooleanConstructor, value: boolean}} BooleanCellValue */
+/** @typedef {{type: DateConstructor, value: Date}} DateCellValue */
+/** @typedef {StringCellValue|NumberCellValue|BooleanCellValue|DateCellValue} TypedCellValue */
 
 /**
  * A sheet cell as given in a spec: a plain value, or `{value, hyperlink}` for a link.

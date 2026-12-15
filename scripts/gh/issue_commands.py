@@ -94,7 +94,7 @@ def list_issues(
 
     Without ``search`` the REST fallback lists the repository's issues
     directly. With it, the fallback sends the filters and the search text
-    through the REST search endpoint, which some sandboxes do not expose.
+    through the REST search endpoint.
     """
     args = [
         "issue",

@@ -180,6 +180,12 @@ make ci-failures
 
 For the workflows, see [CI and repository automation](ci.md). For the `make ci-*` wrappers, see [GitHub helpers](github-helpers.md).
 
+## Cache or settings targets fail with HTTP 403
+
+The network proxy in a Claude Code cloud session refuses the GitHub Actions cache and permissions endpoints. The target prints `HTTP 403: Access to this GitHub Actions path is not permitted through this proxy`.
+
+Run `make ci-caches` and `make ci-audit-repo-settings` from a local checkout instead.
+
 ## A documentation check fails
 
 The page names a Make target that does not exist, runs a tool directly instead of through Make, or has misaligned table pipes.

@@ -2,7 +2,7 @@
 
 The web app is a static JavaScript single-page app. Screen controllers, workers, and storage are plain modules, and screen views can be Svelte components. `web/src/app.js` composes routes, screens, persistence, workers, observability, tutorials, and the PDF export. Feature code lives in `web/src/features/`, and browser infrastructure lives in `web/src/platform/`.
 
-## Why the app uses a hash router
+## How routing and screen loading work
 
 The app deploys as static assets, so the route lives in the hash and survives a reload without host rewrite rules. `web/src/app/router.js` parses the hash into a route name and query parameters. `web/src/app/screen-manager.js` activates one screen at a time.
 
@@ -33,7 +33,7 @@ No application endpoint receives uploaded file contents. `api/csp-report.mjs` ac
 
 For the storage decision, see [ADR-010](adr/010-stream-uploads-and-store-original-files.md).
 
-## Why workers have separate contracts
+## How workers handle requests
 
 Long CSV parses and analytics calculations run in Web Workers, so the main thread keeps handling input, navigation, and cancellation. `web/src/app/worker-contracts.ts` defines the request and response shapes as TypeScript types, alongside runtime validators that check each message against them.
 

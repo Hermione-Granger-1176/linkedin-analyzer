@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build and use a private, no-sudo Linux runtime for Playwright browsers.
 
-The utility deliberately uses only Python's standard library.  It obtains package
+The utility uses only Python's standard library.  It obtains package
 names from Playwright's dependency dry run, resolves that set with a simulated
 APT transaction, downloads the resulting archives with ``apt download``, and
 extracts them below the repository's ignored ``.playwright`` directory.  It never

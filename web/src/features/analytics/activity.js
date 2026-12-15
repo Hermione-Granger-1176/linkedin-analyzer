@@ -413,8 +413,7 @@ export const AnalyticsEngine = (() => {
         if (!filters.topic || filters.topic === "all") {
             return 1;
         }
-        // Saved analytics from an earlier version can have a zero total, so return
-        // 0 instead of dividing by zero.
+        // A stored month bucket can have a zero total. Its ratio is 0.
         /* v8 ignore next 3 */
         if (!bucket.total) {
             return 0;
@@ -439,7 +438,7 @@ export const AnalyticsEngine = (() => {
             return dayTotal > 0 ? dayHour / dayTotal : 0;
         }
         const hourTotal = bucket.hours[filters.hour] || 0;
-        // A zero total can only come from analytics saved by an earlier version.
+        // A stored month bucket can have a zero total. Its ratio is 0.
         /* v8 ignore next */
         return bucket.total > 0 ? hourTotal / bucket.total : 0;
     }
@@ -491,7 +490,7 @@ export const AnalyticsEngine = (() => {
         const dimensionKey = hasDay && hasHour ? "both" : hasDay ? "day" : hasHour ? "hour" : null;
         if (useMonth && dimensionKey) {
             const filterCount = DIMENSION_COUNT_BY_KEY[dimensionKey](bucket, filters);
-            // A zero total can only come from analytics saved by an earlier version.
+            // A stored month bucket can have a zero total. Its ratio is 0.
             /* v8 ignore next */
             const ratio = bucket.total > 0 ? filterCount / bucket.total : 0;
             monthPosts = Math.round(monthPosts * ratio);
@@ -882,7 +881,7 @@ export const AnalyticsEngine = (() => {
         const hasDay = filters.day !== null && filters.day !== undefined;
         const hasHour = filters.hour !== null && filters.hour !== undefined;
 
-        // A day without a total can only come from analytics saved by an earlier version.
+        // A stored day entry can lack a total or shareTypes. Each counts as 0.
         /* v8 ignore next */
         let value = entry.total || 0;
         const typeKey = SHARE_TYPE_MAP[filters.shareType];
@@ -900,8 +899,7 @@ export const AnalyticsEngine = (() => {
 
         if (filters.topic && filters.topic !== "all") {
             const meta = monthMeta[dateKey.slice(0, 7)];
-            // Every day this code records has month metadata; saved analytics from
-            // an earlier version may not.
+            // A stored day can fall in a month without metadata. Its ratio is 0.
             /* v8 ignore next */
             const ratio = meta ? meta.topicRatio : 0;
             value *= ratio;
@@ -909,8 +907,7 @@ export const AnalyticsEngine = (() => {
 
         if (hasHour) {
             const meta = monthMeta[dateKey.slice(0, 7)];
-            // Every day this code records has month metadata; saved analytics from
-            // an earlier version may not.
+            // A stored day can fall in a month without metadata. Its ratio is 0.
             /* v8 ignore next */
             const ratio = meta ? meta.hourRatio : 0;
             value *= ratio;
@@ -950,7 +947,7 @@ export const AnalyticsEngine = (() => {
                 continue;
             }
 
-            // A day without a total can only come from analytics saved by an earlier version.
+            // A stored day entry can lack a total. It counts as 0.
             /* v8 ignore next */
             baselineTotals[index] += entry.total || 0;
             weeks[index].value += filteredDayValue(entry, dateKey, date, filters, monthMeta);

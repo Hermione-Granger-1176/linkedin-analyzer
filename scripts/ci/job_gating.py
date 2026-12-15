@@ -91,9 +91,9 @@ PATH_RULES: tuple[PathRule, ...] = (
     PathRule("package-lock.json", WEB_ONLY),
     PathRule("vercel.json", WEB_ONLY),
     # Shared infrastructure. Anything here can change how either runtime is
-    # built, linted, or tested, so it runs the whole matrix. `tests/fixtures/` is
-    # listed here, not with the Python suites, because it holds the cross-runtime
-    # parity corpus that `web/tests/integration/parity.test.js` reads.
+    # built, linted, or tested, so it runs the whole matrix. `tests/fixtures/`
+    # holds the cross-runtime parity corpus that both `tests/integration/` and
+    # `web/tests/integration/parity.test.js` read.
     PathRule("Makefile", BOTH_AREAS),
     PathRule(".github/", BOTH_AREAS),
     PathRule("scripts/", BOTH_AREAS),

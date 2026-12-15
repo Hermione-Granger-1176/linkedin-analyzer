@@ -10,6 +10,21 @@ import {
     selectReusablePull,
 } from "../../../.github/actions/verified-commit/verified-commit.mjs";
 
+const stagedReads = {
+    existsSync: () => false,
+    readFileSync: (filePath) => Buffer.from(`working-tree:${filePath}`),
+    readStagedFileSync: (filePath) => Buffer.from(`staged:${filePath}`),
+};
+
+/**
+ * Build the GraphQL addition for a path read from the index.
+ * @param {string} filePath - Path added by the commit
+ * @returns {{ path: string, contents: string }}
+ */
+function stagedAddition(filePath) {
+    return { path: filePath, contents: Buffer.from(`staged:${filePath}`).toString("base64") };
+}
+
 describe("verified commit action helpers", () => {
     it("keeps the createCommitOnBranch mutation fully closed", () => {
         expect(CREATE_COMMIT_MUTATION).toContain("mutation ($input: CreateCommitOnBranchInput!)");
@@ -44,6 +59,59 @@ describe("verified commit action helpers", () => {
                 contents: Buffer.from("staged:new.txt").toString("base64"),
             },
         ]);
+    });
+
+    it("deletes the old path and adds the new path for a rename", () => {
+        const result = parseDiffOutput("R100\told.txt\tnew.txt", stagedReads);
+
+        expect(result.deletions).toEqual([{ path: "old.txt" }]);
+        expect(result.additions).toEqual([stagedAddition("new.txt")]);
+    });
+
+    it("deletes a removed path without reading it", () => {
+        const result = parseDiffOutput("D\tgone.txt", {
+            existsSync: () => false,
+            readFileSync: () => {
+                throw new Error("a deleted path must not be read");
+            },
+        });
+
+        expect(result).toEqual({ additions: [], deletions: [{ path: "gone.txt" }] });
+    });
+
+    it("adds modified and added paths from the working tree", () => {
+        const result = parseDiffOutput("M\tchanged.txt\nA\tnew.txt", {
+            existsSync: () => true,
+            readFileSync: (filePath) => Buffer.from(`working-tree:${filePath}`),
+        });
+
+        expect(result.deletions).toEqual([]);
+        expect(result.additions.map((addition) => addition.path)).toEqual([
+            "changed.txt",
+            "new.txt",
+        ]);
+        expect(result.additions[0].contents).toBe(
+            Buffer.from("working-tree:changed.txt").toString("base64"),
+        );
+    });
+
+    it("skips additions whose content cannot be read from the working tree", () => {
+        const result = parseDiffOutput(
+            "M\tmissing.txt\nR100\told.txt\tmissing-new.txt\nC100\tsrc.txt\tmissing-copy.txt",
+            { existsSync: () => false, readFileSync: () => Buffer.from("") },
+        );
+
+        expect(result).toEqual({ additions: [], deletions: [] });
+    });
+
+    it("skips lines that lack the paths their status needs", () => {
+        const result = parseDiffOutput("R100\told.txt\nC100\tsrc.txt\nD\nM", stagedReads);
+
+        expect(result).toEqual({ additions: [], deletions: [] });
+    });
+
+    it("returns no changes for blank output", () => {
+        expect(parseDiffOutput(" \n ", stagedReads)).toEqual({ additions: [], deletions: [] });
     });
 
     it("reuses the pull request the branch reset closed instead of opening another", () => {

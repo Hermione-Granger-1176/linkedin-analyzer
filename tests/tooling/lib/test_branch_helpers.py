@@ -15,13 +15,13 @@ def run_make_target(
     *assignments: str,
     variables: dict[str, str] | None = None,
 ) -> tuple[subprocess.CompletedProcess[str], Path]:
-    """Run a branch helper with a fake Git executable and capture its arguments."""
+    """Run a branch helper with a fake Git executable and append each call's arguments."""
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir(exist_ok=True)
     args_file = tmp_path / "git-args"
     fake_git = fake_bin / "git"
     fake_git.write_text(
-        '#!/bin/sh\nprintf \'%s\\n\' "$@" > "$GIT_ARGS_FILE"\n',
+        '#!/bin/sh\nprintf \'%s\\n\' "$@" >> "$GIT_ARGS_FILE"\n',
         encoding="utf-8",
     )
     fake_git.chmod(0o755)
@@ -202,4 +202,56 @@ def test_branch_delete_remote_refuses_main(name: str, tmp_path: Path) -> None:
 
     assert result.returncode != 0
     assert "Refusing to delete main on origin" in result.stderr
+    assert not args_file.exists()
+
+
+def test_rebase_main_fetches_and_rebases_onto_main_by_default(tmp_path: Path) -> None:
+    """Without a base, the helper fetches main and rebases onto origin/main."""
+    result, args_file = run_make_target(tmp_path, "rebase-main")
+
+    assert result.returncode == 0, result.stderr
+    assert args_file.read_text(encoding="utf-8").splitlines() == [
+        "fetch",
+        "origin",
+        "main",
+        "rebase",
+        "origin/main",
+    ]
+
+
+def test_rebase_main_passes_shell_metacharacters_as_a_literal_base(tmp_path: Path) -> None:
+    """A base with shell syntax reaches Git as one literal argument per call."""
+    marker = tmp_path / "expanded"
+    base = f'feature`touch {marker}`"; touch {marker}; #'
+    result, args_file = run_make_target(tmp_path, "rebase-main", f"base={base}")
+
+    assert result.returncode == 0, result.stderr
+    assert args_file.read_text(encoding="utf-8").splitlines() == [
+        "fetch",
+        "origin",
+        base,
+        "rebase",
+        f"origin/{base}",
+    ]
+    assert not marker.exists()
+
+
+def test_rebase_main_preserves_make_syntax_from_environment(tmp_path: Path) -> None:
+    """An environment base keeps Make functions inert until Git receives it."""
+    marker = tmp_path / "expanded-from-environment"
+    base = f"feature$(shell touch {marker})"
+    result, args_file = run_make_target(tmp_path, "rebase-main", variables={"base": base})
+
+    assert result.returncode == 0, result.stderr
+    assert args_file.read_text(encoding="utf-8").splitlines()[2] == base
+    assert not marker.exists()
+
+
+@pytest.mark.parametrize("base", ["--upload-pack=x", "-v"])
+def test_rebase_main_refuses_option_like_bases(base: str, tmp_path: Path) -> None:
+    """A dash-prefixed base is refused before Git runs."""
+    result, args_file = run_make_target(tmp_path, "rebase-main", f"base={base}")
+
+    assert result.returncode != 0
+    assert "Refusing option-like base: -" in result.stderr
     assert not args_file.exists()

@@ -409,8 +409,10 @@ rebase: ## Rebase the current branch onto its remote base (make rebase base=orig
 	@test -n "$(base)" || (printf 'Usage: make rebase base=origin/main\n' >&2; exit 1)
 	git rebase "$(base)"
 
+rebase-main: export REBASE_BASE := $(or $(value base),main)
 rebase-main: ## Fetch origin/main, or origin/base, and rebase the current branch onto it (make rebase-main [base=branch])
-	git fetch origin "$(if $(base),$(base),main)" && git rebase "origin/$(if $(base),$(base),main)"
+	$(if $(filter -%,$(value base)),$(error Refusing option-like base: $(firstword $(filter -%,$(value base)))))
+	git fetch origin "$$REBASE_BASE" && git rebase "origin/$$REBASE_BASE"
 
 # Refs split on whitespace with globbing off. Make refuses any word starting with
 # `-` before a shell runs.

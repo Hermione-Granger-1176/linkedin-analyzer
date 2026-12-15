@@ -368,7 +368,7 @@ ci-heavy-checks: ## Run tests, dead-code checks, and the production build
 
 # ─── Git @git ─────────────────────────────────────────────────────────────────────
 
-.PHONY: git branch branch-current branch-switch branch-delete branch-delete-remote branch-prune rebase cherry-pick cherry-pick-continue cherry-pick-abort merge log diff diff-staged stage stage-all commit push
+.PHONY: git branch branch-current branch-switch branch-delete branch-delete-remote branch-prune rebase rebase-main cherry-pick cherry-pick-continue cherry-pick-abort merge log diff diff-staged stage stage-all commit push
 
 git: ## Git commands (make git)
 	@$(MAKE) --no-print-directory help-git
@@ -408,6 +408,11 @@ branch-prune: ## Prune local branches whose content is already in main (make bra
 rebase: ## Rebase the current branch onto its remote base (make rebase base=origin/main)
 	@test -n "$(base)" || (printf 'Usage: make rebase base=origin/main\n' >&2; exit 1)
 	git rebase "$(base)"
+
+rebase-main: export REBASE_BASE := $(or $(value base),main)
+rebase-main: ## Fetch origin/main, or origin/base, and rebase the current branch onto it (make rebase-main [base=branch])
+	$(if $(filter -%,$(value base)),$(error Refusing option-like base: $(firstword $(filter -%,$(value base)))))
+	git fetch origin "$$REBASE_BASE" && git rebase "origin/$$REBASE_BASE"
 
 # Refs split on whitespace with globbing off. Make refuses any word starting with
 # `-` before a shell runs.

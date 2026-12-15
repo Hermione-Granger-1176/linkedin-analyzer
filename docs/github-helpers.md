@@ -55,4 +55,3 @@ The `make pr-*` and `make issue-*` targets try GraphQL first. When the environme
 - `make issue-develop` creates and checks out the branch. It cannot link the branch to the issue.
 - The targets pick the repository from `GH_REPO`, then from the default that `gh repo set-default` stored, then from `origin`. If gh stored a default these targets cannot read, they stop instead of using `origin`.
 - When the selected repository differs from `origin`, such as the upstream repository when you work from a fork, the targets read and write the selected repository. They push and fetch branches through `origin`. `make pr-create` opens the PR from the fork branch. `make pr-checkout` and `make issue-develop` refuse, because their fetches would come from the wrong repository. They also refuse when `origin` is not a GitHub repository.
-- `make issue-list` with `SEARCH` needs the `search/issues` endpoint, which cloud sessions block. The other filters work.

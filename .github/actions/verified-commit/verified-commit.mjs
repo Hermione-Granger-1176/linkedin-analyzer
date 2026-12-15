@@ -30,6 +30,26 @@ export function splitPathspec(input) {
 }
 
 /**
+ * Decide which paths one `git diff --name-status` line deletes and adds.
+ * @param {string} line - One tab-separated diff line.
+ * @param {(filePath: string) => boolean} canReadPayload - Whether a path's content is readable.
+ * @returns {{ deleted?: string, added?: string }} Paths to delete and add; empty when the line is skipped.
+ */
+function classifyDiffLine(line, canReadPayload) {
+    const [status = "", path1, path2] = line.split("\t");
+    switch (status.charAt(0)) {
+        case "R":
+            return path1 && path2 && canReadPayload(path2) ? { deleted: path1, added: path2 } : {};
+        case "C":
+            return path2 && canReadPayload(path2) ? { added: path2 } : {};
+        case "D":
+            return path1 ? { deleted: path1 } : {};
+        default:
+            return path1 && canReadPayload(path1) ? { added: path1 } : {};
+    }
+}
+
+/**
  * Parse `git diff --name-status` output into additions and deletions for the GraphQL API.
  * @param {string} diffOutput - Raw output from `git diff --name-status`.
  * @param {{
@@ -45,45 +65,22 @@ export function parseDiffOutput(diffOutput, { existsSync, readFileSync, readStag
     const deletions = [];
     const readFileForPayload = readStagedFileSync || readFileSync;
     const canReadPayload = (filePath) => (readStagedFileSync ? true : existsSync(filePath));
-    const createAddition = (filePath) => ({
-        path: filePath,
-        contents: readFileForPayload(filePath).toString("base64"),
-    });
+    const trimmedOutput = diffOutput.trim();
 
-    if (!diffOutput.trim()) {
+    if (!trimmedOutput) {
         return { additions, deletions };
     }
 
-    for (const line of diffOutput.trim().split("\n")) {
-        const [status = "", path1, path2] = line.split("\t");
-        const code = status.charAt(0);
-
-        switch (code) {
-            case "R":
-                if (path1 && path2 && canReadPayload(path2)) {
-                    deletions.push({ path: path1 });
-                    additions.push(createAddition(path2));
-                }
-                continue;
-
-            case "C":
-                if (path2 && canReadPayload(path2)) {
-                    additions.push(createAddition(path2));
-                }
-                continue;
-
-            case "D":
-                if (path1) {
-                    deletions.push({ path: path1 });
-                }
-                continue;
-
-            default:
-                if (!path1 || !canReadPayload(path1)) {
-                    continue;
-                }
-
-                additions.push(createAddition(path1));
+    for (const line of trimmedOutput.split("\n")) {
+        const { deleted, added } = classifyDiffLine(line, canReadPayload);
+        if (deleted) {
+            deletions.push({ path: deleted });
+        }
+        if (added) {
+            additions.push({
+                path: added,
+                contents: readFileForPayload(added).toString("base64"),
+            });
         }
     }
 

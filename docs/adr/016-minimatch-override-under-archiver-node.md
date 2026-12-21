@@ -1,6 +1,8 @@
 # ADR-016: npm override for minimatch under archiver-node
 
-**Date:** 2026-12-14 **Status:** Accepted **Deciders:** Aditya Kumar Darak
+**Date:** 2026-12-14 **Status:** Superseded **Resolved:** 2026-12-21 **Deciders:** Aditya Kumar Darak
+
+This decision is superseded because `write-excel-file` 4.1.18 depends on `archiver-node` `^9.0.1`, whose `readdir-glob` 4.0.0 accepts `minimatch` 11. Without the override, every `minimatch` copy resolves to 11.0.18 except `filelist`'s unaffected 5.1.9, so `make check-overrides` reported the override as unnecessary and it has been removed.
 
 ## Context
 
@@ -36,7 +38,7 @@ The first attempt used ADR-013's range-keyed form, `minimatch@>=7.0.0 <11.0.8`. 
 - `archiver-node` and `readdir-glob` run `minimatch` 11, one major version above their declared range. `readdir-glob` uses only the `Minimatch` class, which `minimatch` 11 keeps. `archiver-node` does not call `minimatch` directly.
 - npm keeps an existing nested lockfile entry when you add an override. This change deleted the two `minimatch` 10.2.6 entries under `archiver-node` and `readdir-glob` from `package-lock.json` before refreshing it.
 - This change refreshed the lockfile with `make lock-node NPM="npx -y npm@11.21.3"`. npm 10 drops the `libc` fields that npm 11 records, so a refresh with npm 10 adds unrelated changes.
-- Remove the override when `make check-overrides` reports it unnecessary. That happens once `write-excel-file` accepts `archiver-node` 9, or an `archiver-node` 8.x release accepts `minimatch` 11. Then run `make ci-web` and `make audit-node`, and mark this ADR as superseded.
+- Remove the override when `make check-overrides` reports it unnecessary. That happens once `write-excel-file` accepts `archiver-node` 9, or an `archiver-node` 8.x release accepts `minimatch` 11. Then run `make ci-web` and `make audit-node`, and mark this ADR as superseded. This happened on 2026-12-21: after the override was removed, `make check-overrides` reported only the `glob` override as necessary, and `make audit-node` and `make ci-web` passed.
 
 ## Validation
 

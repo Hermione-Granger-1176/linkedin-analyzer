@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import { afterEach, expect, it } from "vitest";
 
-// The checker delegates each trial audit to scripts/ci/run_npm_audit.py, so the
+// The checker lists each tree's audit findings through scripts/ci/run_npm_audit.py, so the
 // temporary project carries the same Python policy modules the repository uses.
 const AUDIT_MODULES = [
     "scripts/__init__.py",
@@ -55,8 +55,9 @@ function runChecker({
     temporary = fork,
     fix = false,
     leftover = null,
-    fixAvailable = false,
     otherCopy = false,
+    second = null,
+    conflict = null,
     rawReport = null,
     exceptions = [],
     auditPython = process.env.AUDIT_PYTHON || "python3",
@@ -84,8 +85,9 @@ function runChecker({
                   stylelint: "^17.0.0",
               },
           }
-        : { overrides: { braces: "3.0.3" } };
+        : { overrides: { braces: "3.0.3", ...(second && { glob: "15.0.14" }) } };
     writeFileSync(join(root, "package.json"), JSON.stringify(manifest));
+    writeFileSync(join(root, "package-lock.json"), "{}");
     mkdirSync(join(root, "config"));
     const policy = {
         npm_override_dev_dependencies: temporary ? ["braces"] : [],
@@ -100,15 +102,22 @@ function runChecker({
     const npm = join(binDir, "npm");
     // Fake npm: `audit --json` reports the braces advisory when the override is
     // gone but still needed, plus an optional leftover advisory no override can fix.
+    // The glob advisory appears without its override ("needed"), or only when the
+    // braces override is gone too ("pair").
     writeFileSync(
         npm,
         `#!/usr/bin/env node
 const fs = require("node:fs");
 const config = fs.existsSync(".npmrc") ? fs.readFileSync(".npmrc", "utf8") : null;
 const manifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
-fs.appendFileSync(process.env.OVERRIDE_TEST_LOG, JSON.stringify({ command: process.argv[2], config, manifest }) + "\\n");
+fs.appendFileSync(process.env.OVERRIDE_TEST_LOG, JSON.stringify({ command: process.argv[2], config, manifest, lock: fs.existsSync("package-lock.json") }) + "\\n");
 if (process.env.OVERRIDE_TEST_BLOCKED === "true") {
     console.error("npm error code EALLOWREMOTE");
+    process.exit(1);
+}
+const conflict = process.env.OVERRIDE_TEST_CONFLICT;
+if (conflict === "always" || (conflict === "trial" && !manifest.overrides?.braces)) {
+    console.error("npm error code ERESOLVE");
     process.exit(1);
 }
 if (process.argv[2] !== "audit") process.exit(0);
@@ -127,10 +136,13 @@ const nodes = [
 if (nodes.length > 0) {
     vulnerabilities.braces = { name: "braces", nodes, via: [advisory("GHSA-GRV7-FG5C-XMJG", 2, "high")], fixAvailable: false };
 }
+const second = process.env.OVERRIDE_TEST_SECOND;
+if (!manifest.overrides?.glob && (second === "needed" || (second === "pair" && !manifest.overrides?.braces))) {
+    vulnerabilities.glob = { name: "glob", via: [advisory("GHSA-5J98-MCP5-4VW2", 3, "high")], fixAvailable: false };
+}
 if (process.env.OVERRIDE_TEST_LEFTOVER) {
     const [name, id] = process.env.OVERRIDE_TEST_LEFTOVER.split(" ");
-    const fixAvailable = process.env.OVERRIDE_TEST_FIX_AVAILABLE === "true";
-    vulnerabilities[name] = { name, via: [advisory(id, 1, "low")], fixAvailable };
+    vulnerabilities[name] = { name, via: [advisory(id, 1, "low")], fixAvailable: false };
 }
 console.log(JSON.stringify({ vulnerabilities }));
 process.exit(Object.keys(vulnerabilities).length > 0 ? 1 : 0);
@@ -146,8 +158,9 @@ process.exit(Object.keys(vulnerabilities).length > 0 ? 1 : 0);
             OVERRIDE_TEST_BLOCKED: String(blocked),
             OVERRIDE_TEST_FIXED: String(upstreamFixed),
             OVERRIDE_TEST_LEFTOVER: leftover ?? "",
-            OVERRIDE_TEST_FIX_AVAILABLE: String(fixAvailable),
             OVERRIDE_TEST_OTHER_COPY: String(otherCopy),
+            OVERRIDE_TEST_SECOND: second ?? "",
+            OVERRIDE_TEST_CONFLICT: conflict ?? "",
             OVERRIDE_TEST_RAW: rawReport ?? "",
             AUDIT_PYTHON: auditPython,
         },
@@ -238,76 +251,77 @@ it("removes the temporary fork and its maintenance entry only when fixing a stal
     });
 });
 
-it("removes a stale override when a reviewed exception covers the leftover advisory", () => {
-    const { result, root } = runChecker({
-        upstreamFixed: true,
-        leftover: LEFTOVER,
-        exceptions: [deepmergeException()],
-        fix: true,
-    });
-    expect(result.status).toBe(0);
-    expect(result.stdout).toContain("All overrides are stale");
-    expect(JSON.parse(readFileSync(join(root, "package.json"), "utf8"))).toEqual({});
-});
-
-// The audit fails with and without the override, so the failure says nothing about it.
-const UNRELATED_FAILURES = [
+// npm reports the leftover advisory with and without the override, so neither it nor
+// an exception for it says anything about the override.
+const UNRELATED_FINDINGS = [
     { label: "an unreviewed advisory", leftover: LEFTOVER },
+    { label: "a reviewed advisory", leftover: LEFTOVER, exceptions: [deepmergeException()] },
     { label: "an unused exception", exceptions: [deepmergeException()] },
     {
         label: "an expired exception",
         leftover: LEFTOVER,
         exceptions: [deepmergeException({ review_by: "2000-01-01" })],
     },
-    {
-        label: "a fix-restricted exception once a fix exists",
-        leftover: LEFTOVER,
-        exceptions: [deepmergeException({ ignore_only_without_fix: true })],
-        fixAvailable: true,
-    },
-    {
-        label: "overlapping GHSA and source exceptions",
-        leftover: LEFTOVER,
-        exceptions: [deepmergeException(), deepmergeException({ id: 1 })],
-    },
 ];
 
-it.each(UNRELATED_FAILURES)("finds a stale override despite $label", ({ label: _, ...options }) => {
+it.each(UNRELATED_FINDINGS)("finds a stale override despite $label", ({ label: _, ...options }) => {
     const { result } = runChecker({ upstreamFixed: true, ...options });
     expect(result.status).toBe(1);
-    expect(result.stdout).toContain("with every override in place");
     expect(result.stdout).toContain("All overrides are stale");
+    expect(result.stdout.includes("with every override in place")).toBe(Boolean(options.leftover));
 });
 
-it.each(UNRELATED_FAILURES)("keeps a needed override despite $label", ({ label: _, ...options }) => {
+it.each(UNRELATED_FINDINGS)("keeps a needed override despite $label", ({ label: _, ...options }) => {
     expectOverridesKept(runChecker({ ...options, fix: true }));
 });
 
-it.each([true, false])("counts affected copies when another copy has the advisory, fixed=%s", (upstreamFixed) => {
-    const run = runChecker({ otherCopy: true, upstreamFixed });
-    if (!upstreamFixed) {
-        expectOverridesKept(run);
-        return;
-    }
-    expect(run.result.status).toBe(1);
-    expect(run.result.stdout).toContain("All overrides are stale");
+it.each([
+    { label: "no exception", exceptions: [] },
+    {
+        label: "a reviewed exception",
+        exceptions: [deepmergeException({ id: "GHSA-grv7-fg5c-xmjg", package: "braces" })],
+    },
+])("keeps an override that protects one of two copies, with $label", ({ exceptions }) => {
+    expectOverridesKept(runChecker({ otherCopy: true, exceptions, fix: true }));
 });
 
-it("keeps an override when removing it adds a copy that a rejected exception covers", () => {
-    const expired = { id: "GHSA-grv7-fg5c-xmjg", package: "braces", review_by: "2000-01-01" };
-    expectOverridesKept(
-        runChecker({ otherCopy: true, exceptions: [deepmergeException(expired)], fix: true }),
-    );
-});
-
-it("accepts a fix-restricted exception while no fix exists", () => {
-    const { result } = runChecker({
-        upstreamFixed: true,
-        leftover: LEFTOVER,
-        exceptions: [deepmergeException({ ignore_only_without_fix: true })],
-    });
+it("removes an override when another copy has the advisory either way", () => {
+    const { result } = runChecker({ otherCopy: true, upstreamFixed: true });
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("All overrides are stale");
+});
+
+it.each([
+    { label: "the second is needed", second: "needed" },
+    { label: "one of the two is needed", second: "pair" },
+])("removes only the first of two overrides when $label", ({ second }) => {
+    const { result, root } = runChecker({ second, upstreamFixed: true, fix: true });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("braces: no longer needed");
+    expect(result.stdout).toContain("glob: still needed (audit failure)");
+    expect(JSON.parse(readFileSync(join(root, "package.json"), "utf8"))).toEqual({
+        overrides: { glob: "15.0.14" },
+    });
+});
+
+it("keeps an override whose removal causes a peer conflict", () => {
+    const { result } = runChecker({ upstreamFixed: true, conflict: "trial" });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("still needed (installation failure)");
+});
+
+it("reports an evaluation error when the current tree does not install", () => {
+    const { result } = runChecker({ upstreamFixed: true, conflict: "always" });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("npm installation failed");
+});
+
+it.each([
+    { label: "starts from the lockfile", fork: false },
+    { label: "ignores the lockfile while a temporary fork is installed", fork: true },
+])("$label", ({ fork }) => {
+    const { calls } = runChecker({ fork });
+    expect(calls.map(({ lock }) => lock)).toEqual(calls.map(() => !fork));
 });
 
 /** @param {ReturnType<typeof runChecker>} run */

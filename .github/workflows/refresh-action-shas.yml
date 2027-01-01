@@ -14,34 +14,44 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}
-
 jobs:
   refresh:
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.actor.login == 'dependabot[bot]' &&
       contains(github.event.workflow_run.created_at, '-01T'))
+    concurrency:
+      group: ${{ github.workflow }}
     permissions:
       contents: read
       pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # A second run would reset the branch of an open refresh pull request.
-      - name: Look for an open refresh pull request
+      # One refresh pull request a month is enough. A second automatic run could reset its
+      # branch, reopen it after a maintainer closed it, or open another one. A manual run
+      # does not check.
+      - name: Look for a refresh pull request
+        if: github.event_name != 'workflow_dispatch'
         id: pending
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          count="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
+          MONTH="$(date -u +%Y%m)"
+          export MONTH
+          found="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=all&per_page=100" \
             --jq '[.[] | select(.head.repo.full_name == env.GITHUB_REPOSITORY)
-              | select(.head.ref | startswith("ci/refresh-ci-pins-"))] | length')"
-          echo "count=$count" >> "$GITHUB_OUTPUT"
+              | select(.head.ref | startswith("ci/refresh-ci-pins-"))
+              | select(.state == "open" or (.head.ref | startswith("ci/refresh-ci-pins-" + env.MONTH)))
+              | "#\(.number)"] | join(" ")')"
+          echo "found=$found" >> "$GITHUB_OUTPUT"
+          if [ -n "$found" ]; then
+            echo "Skipped because of $found. Run this workflow by hand to refresh anyway." \
+              >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Check escalation app credentials
-        if: steps.pending.outputs.count == '0'
+        if: steps.pending.outputs.found == ''
         id: credentials
         env:
           ESCALATION_APP_ID: ${{ vars.ESCALATION_APP_ID }}

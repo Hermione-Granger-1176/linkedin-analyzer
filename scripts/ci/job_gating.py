@@ -102,13 +102,15 @@ PATH_RULES: tuple[PathRule, ...] = (
     # Shared infrastructure. Anything here can change how either runtime is
     # built, linted, or tested, so it runs both matrices. `tests/fixtures/`
     # holds the cross-runtime parity corpus that both `tests/integration/` and
-    # `web/tests/integration/parity.test.js` read.
+    # `web/tests/integration/parity.test.js` read. `make container-smoke` also
+    # cleans `shares-parity.csv`.
     PathRule("Makefile", ALL_AREAS),
     PathRule(".github/", BOTH_RUNTIMES),
     PathRule(".github/workflows/ci.yml", ALL_AREAS),
     PathRule("scripts/", BOTH_RUNTIMES | OVERRIDES_ONLY),
     PathRule("tests/tooling/", BOTH_RUNTIMES),
     PathRule("tests/fixtures/", BOTH_RUNTIMES),
+    PathRule("tests/fixtures/shares-parity.csv", BOTH_RUNTIMES | CONTAINER_ONLY),
     PathRule("constraints/", BOTH_RUNTIMES | CONTAINER_ONLY),
     PathRule("Dockerfile", BOTH_RUNTIMES | CONTAINER_ONLY),
     PathRule(".dockerignore", BOTH_RUNTIMES | CONTAINER_ONLY),
@@ -249,9 +251,17 @@ def active_areas(env: Mapping[str, str]) -> frozenset[str]:
 
 
 def result_problems(env: Mapping[str, str]) -> list[str]:
-    """Return one message per job whose result does not match what the areas required."""
+    """Return one message per undetected area and per job result the areas did not ask for.
+
+    An area without a ``true`` or ``false`` flag is a broken output in the workflow.
+    Its jobs would skip, and the skip would look correct.
+    """
     active = active_areas(env)
-    problems = []
+    problems = [
+        f"{variable} was '{env.get(variable, '')}', expected 'true' or 'false'."
+        for variable in AREA_VARIABLES.values()
+        if env.get("CHANGES_RESULT") == "success" and env.get(variable) not in (TRUE, FALSE)
+    ]
     for job in GATED_JOBS:
         actual = env.get(job.variable, "")
         expected = job.expected_result(active)

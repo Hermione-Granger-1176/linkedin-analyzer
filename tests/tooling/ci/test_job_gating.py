@@ -143,6 +143,7 @@ ENVIRONMENT_FOR_DOCS_RUN = {
         ("constraints/container-build/requirements.txt", BOTH_RUNTIMES | CONTAINER_ONLY),
         ("Dockerfile", BOTH_RUNTIMES | CONTAINER_ONLY),
         (".dockerignore", BOTH_RUNTIMES | CONTAINER_ONLY),
+        ("tests/fixtures/shares-parity.csv", BOTH_RUNTIMES | CONTAINER_ONLY),
         (".editorconfig", BOTH_RUNTIMES),
         (".npmrc", BOTH_RUNTIMES | OVERRIDES_ONLY),
         (".pre-commit-config.yaml", BOTH_RUNTIMES),
@@ -452,6 +453,19 @@ def test_result_problems_rejects_a_failed_detection_job() -> None:
     }
 
     assert result_problems(environment) == ["Detect changes was 'failure', expected 'success'."]
+
+
+@pytest.mark.parametrize("value", [None, "", "yes"])
+def test_result_problems_rejects_an_area_that_detection_did_not_report(value: str | None) -> None:
+    """A missing area flag fails the gate, although the area's job skipped as expected."""
+    environment = {**ENVIRONMENT_FOR_DOCS_RUN}
+    del environment["CONTAINER_CHANGED"]
+    if value is not None:
+        environment["CONTAINER_CHANGED"] = value
+
+    assert result_problems(environment) == [
+        f"CONTAINER_CHANGED was '{value or ''}', expected 'true' or 'false'."
+    ]
 
 
 def test_result_problems_reports_every_offending_job_at_once() -> None:

@@ -8,7 +8,7 @@ produce errors so obsolete entries cannot remain unnoticed.
 
 The wrapper reads JSON findings and applies the severity threshold itself, rather
 than using npm's exit code. Every severity is checked by default. ``--audit-level``
-narrows a local run.
+narrows a local run. ``--findings-json`` lists what npm reports without judging it.
 
 Exceptions live under ``npm_vulnerability_exceptions`` in
 ``config/security_audit.json`` and share the schema of the Python entries.
@@ -308,13 +308,12 @@ def _audit_npm_dependencies(
     for finding in findings:
         matching = tuple(entry for entry in exceptions if _matches_exception(entry, finding))
         matched_exception_keys.update(entry.key for entry in matching)
-        copies = f" ({finding.copies} copies)" if finding.copies > 1 else ""
 
         # An exception that cannot apply is an error even for a finding below the
         # audit level.
         error = _finding_exception_error(finding, matching, today)
         if error is not None:
-            errors.append(f"{error}{copies}")
+            errors.append(error)
             continue
 
         if not _is_gated(finding.severity, audit_level):
@@ -323,7 +322,7 @@ def _audit_npm_dependencies(
         if not matching:
             errors.append(
                 "Unreviewed npm vulnerability: "
-                f"{finding.package} {finding.severity} {finding.advisory_id}{copies}"
+                f"{finding.package} {finding.severity} {finding.advisory_id}"
             )
             continue
 
@@ -353,15 +352,23 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             f"`npm audit --audit-level` (defaults to '{DEFAULT_AUDIT_LEVEL}')"
         ),
     )
+    parser.add_argument(
+        "--findings-json",
+        action="store_true",
+        help=(
+            "Print every advisory with its number of affected installs as JSON and exit 0, "
+            "without applying exceptions or the audit level"
+        ),
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     """Run the policy-driven npm security audit.
 
-    Returns 0 when the audit passes, 1 when the policy rejects the findings,
-    and ``EVALUATION_ERROR_EXIT`` when the config, npm, or its report cannot be
-    evaluated, so callers such as check-overrides can tell the two apart.
+    Returns 0 when the audit passes or ``--findings-json`` lists the findings,
+    1 when the policy rejects them, and ``EVALUATION_ERROR_EXIT`` when the config,
+    npm, or its report cannot be evaluated.
     """
     args = _parse_args(argv)
     try:
@@ -370,6 +377,15 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, RuntimeError, ValueError) as exc:
         print(f"npm dependency audit could not be evaluated: {exc}", file=sys.stderr)
         return EVALUATION_ERROR_EXIT
+
+    if args.findings_json:
+        copies = {
+            f"{finding.package} {finding.severity} {finding.advisory_id}": finding.copies
+            for finding in findings
+        }
+        print(json.dumps(copies))
+        return 0
+
     ignored, errors = _audit_npm_dependencies(
         today=date.today(),
         exceptions=exceptions,

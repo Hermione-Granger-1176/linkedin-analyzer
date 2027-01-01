@@ -17,11 +17,11 @@ The next step is to let a pull request merge itself when every check passes. Thr
 - Every scheduled Dependabot pull request opens at 09:00 India time, on Monday or on the first day of the month.
 - Minor and patch npm updates stay weekly and apart from majors. In March 2026, two majors in one grouped pull request (#28) blocked six safe updates.
 - GitHub Actions, the Docker base image, and the container build tools share one monthly pull request. Python keeps its own.
-- Scheduled updates wait 7 days after a release. Most malicious releases are found and removed sooner. Security updates do not wait.
+- Dependabot's scheduled updates wait 7 days after a release. Most malicious releases are found and removed sooner. Security updates do not wait.
 - The CI pin refresh starts from Dependabot's pull requests on the first day of the month, because GitHub starts cron runs hours late.
 - CI checks npm overrides and the container image in two new jobs. `scripts/ci/job_gating.py` decides which changes need them.
-- The override check compares the audit with and without each override. An override stays when removing it adds a problem or another affected copy of a package.
-- `make lock-check` in the quick gates replaces the two workflows that refreshed `uv.lock` on Dependabot branches. They last changed a pull request on July 1, 2026, because Dependabot now updates `uv.lock` itself.
+- The override check lists the npm advisories with and without each override, starting from `package-lock.json`. An override stays when removing it adds an advisory or another affected copy of a package. Reviewed exceptions play no part.
+- `make lock-check` in the quick gates replaces the two workflows that refreshed `uv.lock` on Dependabot branches. They last changed `uv.lock` on July 1, 2026 (#119), because Dependabot now updates it. On August 1 they pushed 38 empty commits to #215 before someone disabled them, and #216 fixed the loop.
 
 ## Rejected alternatives
 
@@ -32,16 +32,20 @@ The next step is to let a pull request merge itself when every check passes. Thr
 ## Consequences
 
 - GitHub sends no security alerts for Actions that are pinned to a commit SHA, so a fixed Action can wait up to a month.
-- `npm-overrides` resolves versions from the live npm registry. A new release elsewhere can make it fail on a pull request that did not cause it. Removing the override in that pull request is still the fix.
-- npm counts the affected copies of a package, not the copies each advisory affects. When another copy of the same package is vulnerable, the check can keep an override for longer than it is needed.
+- Both new jobs also use live registries. npm looks up the packages that a removed override releases, and the image installs its runtime packages from PyPI. A new release elsewhere can make either job fail on a pull request that did not cause it.
+- An override that a newer release of the parent package makes unnecessary stays until `package-lock.json` has that release.
+- npm counts the affected copies of a package, not the copies each advisory affects. When another copy of the same package is vulnerable, the check can judge an override wrongly in either direction.
+- `container-image` builds for amd64 only. A release also builds for arm64, so a package without an arm64 wheel still fails there first.
+- The CI pin refresh takes new releases without a wait. It needs one before its pull requests can merge themselves.
 - Nothing repairs a stale `uv.lock` automatically. Run `make lock` and commit the result.
 
 ## Validation
 
-The fixed check ran against the package manifests of three past states, with npm limited to the versions published by that date:
+The fixed check ran against the manifest and lockfile of four past states, with npm limited to the versions published by that date:
 
-| State                                                                | Old check                               | Fixed check |
-| -------------------------------------------------------------------- | --------------------------------------- | ----------- |
-| #370, December 14: the `archiver-node` override was needed           | Needed                                  | Needed      |
-| #373, December 21: it was no longer needed                           | Needed, because of unrelated advisories | Not needed  |
-| `main` on November 23: the `minimatch` override was no longer needed | Needed, because of an unused exception  | Not needed  |
+| State                                                                                         | Old check                               | Fixed check |
+| --------------------------------------------------------------------------------------------- | --------------------------------------- | ----------- |
+| #370, December 14: the `archiver-node` override was needed                                    | Needed                                  | Needed      |
+| #370 with the releases of December 22: a fix existed, but `package-lock.json` did not have it | Not tested                              | Needed      |
+| #373, December 21: the override was no longer needed                                          | Needed, because of unrelated advisories | Not needed  |
+| `main` on November 23: the `minimatch` override was no longer needed                          | Needed, because of an unused exception  | Not needed  |

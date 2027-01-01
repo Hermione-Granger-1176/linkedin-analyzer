@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 import yaml
-from scripts.ci.job_gating import GATED_JOBS
+from scripts.ci.job_gating import AREA_VARIABLES, AREAS, GATED_JOBS
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
@@ -200,18 +200,67 @@ def test_the_ci_result_job_passes_every_result_the_truth_table_reads() -> None:
     assert {job.variable for job in GATED_JOBS} == EXPECTED_RESULT_VARIABLES
 
 
-def test_every_dependabot_schedule_opens_at_the_same_time() -> None:
-    """Each schedule in dependabot.yml opens its pull request at 09:00 India time."""
-    config = yaml.safe_load((REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
-    entries = [*config["multi-ecosystem-groups"].values(), *config["updates"]]
-    schedules = [entry["schedule"] for entry in entries if "schedule" in entry]
+def test_the_ci_result_job_reads_each_result_from_its_own_job() -> None:
+    """Each area and result in ci-result comes from the matching output or job."""
+    jobs = yaml.safe_load((WORKFLOWS_DIR / "ci.yml").read_text(encoding="utf-8"))["jobs"]
+    environment = jobs["ci-result"]["steps"][-1]["env"]
 
-    # An update entry without a schedule takes the one its group declares.
-    for update in config["updates"]:
-        assert ("schedule" in update) != ("multi-ecosystem-group" in update)
-    assert {(schedule["time"], schedule["timezone"]) for schedule in schedules} == {
-        ("09:00", "Asia/Kolkata")
+    assert jobs["changes"]["outputs"] == {
+        area: f"${{{{ steps.detect.outputs.{area} }}}}" for area in AREAS
     }
+    for area, variable in AREA_VARIABLES.items():
+        assert environment.pop(variable) == f"${{{{ needs.changes.outputs.{area} }}}}"
+    for variable, value in environment.items():
+        job = variable.removesuffix("_RESULT").lower().replace("_", "-")
+        assert value == f"${{{{ needs.{job}.result }}}}"
+
+
+def test_dependabot_opens_every_scheduled_pull_request_at_the_same_time() -> None:
+    """Small npm updates open on Mondays, the rest monthly, all at 09:00 India time after 7 days."""
+    config = yaml.safe_load((REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    at_nine = {"time": "09:00", "timezone": "Asia/Kolkata"}
+    monthly = {"interval": "monthly", **at_nine}
+    groups = config["multi-ecosystem-groups"]
+
+    assert groups == {"tooling": {"schedule": monthly}}
+    # An update entry without a schedule takes the one its group declares.
+    schedules = [
+        (
+            update["package-ecosystem"],
+            update.get("schedule") or groups[update["multi-ecosystem-group"]]["schedule"],
+        )
+        for update in config["updates"]
+    ]
+    assert schedules == [
+        ("npm", {"interval": "weekly", "day": "monday", **at_nine}),
+        ("npm", monthly),
+        ("uv", monthly),
+        ("github-actions", monthly),
+        ("docker", monthly),
+        ("pip", monthly),
+    ]
+    assert all(update["cooldown"] == {"default-days": 7} for update in config["updates"])
+
+
+def test_the_pin_refresh_starts_from_dependabot_on_the_first_of_the_month() -> None:
+    """Dependabot's CI run starts the refresh, and the cron run comes after its 03:30 UTC."""
+    workflow = yaml.load(
+        (WORKFLOWS_DIR / "refresh-action-shas.yml").read_text(encoding="utf-8"),
+        Loader=yaml.BaseLoader,
+    )
+
+    assert workflow["on"]["workflow_run"] == {
+        "workflows": ["CI"],
+        "types": ["requested"],
+        "branches": ["dependabot/**"],
+    }
+    assert workflow["on"]["schedule"] == [{"cron": "0 12 1 * *"}]
+    condition = " ".join(workflow["jobs"]["refresh"]["if"].split())
+    assert condition == (
+        "github.event_name != 'workflow_run' || "
+        "(github.event.workflow_run.actor.login == 'dependabot[bot]' && "
+        "contains(github.event.workflow_run.created_at, '-01T'))"
+    )
 
 
 def test_watchdog_alerts_distinguish_disabled_workflows_and_setup_failures():

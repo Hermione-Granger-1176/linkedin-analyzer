@@ -269,10 +269,11 @@ jobs:
           fetch-depth: 1
 
       # The check resolves its own dependency trees and needs no installed packages.
+      # dependency-audit.yml runs the same check on the same Node.js version.
       - name: CI setup
         uses: ./.github/actions/ci-setup
         with:
-          node-version: ${{ env.PRIMARY_NODE_VERSION }}
+          node-version: 24
           python-version: ""
           install-node-deps: "false"
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 from datetime import date
 from types import SimpleNamespace
@@ -481,41 +482,6 @@ def test_audit_reports_unreviewed_vulnerability() -> None:
     assert errors == ("Unreviewed npm vulnerability: left-pad high GHSA-aaaa-bbbb-cccc",)
 
 
-@pytest.mark.parametrize(
-    ("exceptions", "expected"),
-    [
-        ((), "Unreviewed npm vulnerability: left-pad high 1 (2 copies)"),
-        (
-            ("2000-01-01",),
-            "Expired npm vulnerability exception: left-pad 1 review_by=2000-01-01 (2 copies)",
-        ),
-    ],
-)
-def test_audit_reports_how_many_copies_are_affected(
-    exceptions: tuple[str, ...], expected: str
-) -> None:
-    """Name the number of affected installs when npm lists more than one."""
-    payload: dict[str, object] = {
-        "vulnerabilities": {
-            "left-pad": {
-                "via": [{"source": 1, "severity": "high"}],
-                "nodes": ["node_modules/left-pad", "node_modules/a/node_modules/left-pad"],
-                "fixAvailable": False,
-            }
-        }
-    }
-    _ignored, errors = run_npm_audit._audit_npm_dependencies(
-        today=date(2026, 1, 1),
-        exceptions=tuple(
-            _exception(vulnerability_id="1", review_by=date.fromisoformat(value))
-            for value in exceptions
-        ),
-        findings=run_npm_audit._parse_npm_audit(payload),
-    )
-
-    assert errors == (expected,)
-
-
 def test_audit_allows_reviewed_unfixed_vulnerability() -> None:
     """Accept a reviewed exception while no fix is available."""
     exception = _exception(ignore_only_without_fix=True)
@@ -680,6 +646,33 @@ def test_main_reports_errors(
     output = capsys.readouterr().out
     assert "npm dependency audit failed:" in output
     assert "- Unreviewed npm vulnerability: left-pad high GHSA-aaaa-bbbb-cccc" in output
+
+
+def test_main_lists_findings_without_judging_them(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """List every advisory with its affected installs, whatever the exceptions say."""
+    payload: dict[str, object] = {
+        "vulnerabilities": {
+            "left-pad": {
+                "via": [{"source": 1, "severity": "high"}],
+                "nodes": ["node_modules/left-pad", "node_modules/a/node_modules/left-pad"],
+                "fixAvailable": False,
+            },
+            "right-pad": {"via": [{"source": 2, "severity": "low"}], "fixAvailable": True},
+        }
+    }
+    monkeypatch.setattr(
+        run_npm_audit,
+        "load_security_audit_exceptions",
+        lambda **_kwargs: (_exception(vulnerability_id="1"),),
+    )
+    monkeypatch.setattr(
+        run_npm_audit, "_run_npm_audit", lambda _npm: run_npm_audit._parse_npm_audit(payload)
+    )
+
+    assert run_npm_audit.main(["--findings-json"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"left-pad high 1": 2, "right-pad low 2": 1}
 
 
 @pytest.mark.parametrize(

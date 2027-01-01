@@ -14,8 +14,8 @@ GitHub Actions runs the primary CI workflow on pull requests and pushes to `main
 6. `web-e2e` runs Playwright in the digest-pinned container when the web area changed.
 7. `web-benchmark` runs `make bench-compare` against the base commit when the web area changed. It fails when the analysis pipeline slows beyond its noise allowance. The report appears in the job summary. [Benchmarks](benchmarks.md#compare-performance-against-main) explains how to read it.
 8. `web-page-speed` runs `make bench-browser-container` when the web area changed. It fails when the median time from file drop to the Analytics screen showing data exceeds its budget. [Benchmarks](benchmarks.md#check-page-speed-in-ci) explains the budget.
-9. `npm-overrides` runs `make check-overrides` when the overrides area changed. It fails when an npm override is no longer needed, so the same pull request can remove it. The check reads the live npm registry, so a release elsewhere can also make it fail.
-10. `container-image` runs `make container-smoke` when the container area changed. It builds the release image and cleans one export with it.
+9. `npm-overrides` runs `make check-overrides` when the overrides area changed. It fails when an npm override is no longer needed, so the same pull request can remove it. The check starts from `package-lock.json`, but npm looks up the packages that a removed override releases in the live registry, so a release elsewhere can also make it fail.
+10. `container-image` runs `make container-smoke` when the container area changed. It builds the release image and cleans one export with it. The image installs its runtime packages from the live PyPI index, so a release elsewhere can make it fail.
 11. `ci-result` checks that the jobs required by the detected areas ran and succeeded.
 
 The required branch status is `CI result`. Run the same non-browser order locally with:
@@ -24,7 +24,7 @@ The required branch status is `CI result`. Run the same non-browser order locall
 make ci-platform-checks
 ```
 
-Run the full local gate with `make ci`. Add browser tests with `make check`.
+Run the full local gate with `make ci`. Add browser tests with `make check`. Neither includes the last two jobs: run `make check-overrides` after an npm manifest change and `make container-smoke` after a container change.
 
 The workflow writes Python coverage to `.artifacts/coverage/python-coverage.json` and JavaScript coverage to `coverage/coverage-summary.json`. Print both totals with:
 
@@ -48,7 +48,7 @@ The classifier in `scripts/ci/job_gating.py` applies every matching rule, not on
 | `package.json`, `package-lock.json`, `config/security_audit.json`                                            | Web, overrides         |
 | `.github/`, `tests/tooling/`, `tests/fixtures/`, `.editorconfig`, `.pre-commit-config.yaml`, `.yamllint.yml` | Python, web            |
 | `scripts/`, `.npmrc`                                                                                         | Python, web, overrides |
-| `constraints/`, `Dockerfile`, `.dockerignore`                                                                | Python, web, container |
+| `constraints/`, `Dockerfile`, `.dockerignore`, `tests/fixtures/shares-parity.csv`                            | Python, web, container |
 | `Makefile`, `.github/workflows/ci.yml`                                                                       | All                    |
 | `.agents/skills/`, `docs/`, any `*.md`, `data/`, `LICENSE`, `.gitignore`, `.env.example`                     | None                   |
 | anything else                                                                                                | All                    |
@@ -112,9 +112,8 @@ A repeated failure adds a comment instead of replacing the issue body. Give each
 | Major npm updates           | First day of each month | The same packages. TypeScript majors are left to dedicated changes.  |
 | Python                      | First day of each month | Packages in `uv.lock`                                                |
 | Tooling                     | First day of each month | GitHub Actions, the Docker base image, and the container build tools |
-| [CI pins](#ci-pin-refresh)  | First day of each month | Playwright with its container image, and the pre-commit hook         |
 
-A scheduled update waits until a release is 7 days old. Security updates ignore both the schedule and the wait. Dependabot also checks for updates right after a change to `dependabot.yml` reaches `main`.
+Dependabot's scheduled updates wait until a release is 7 days old. Security updates ignore both the schedule and the wait. [CI pin refresh](#ci-pin-refresh) opens one more pull request on the first day of the month, for Playwright with its container image and the pre-commit hook. It takes the latest release without a wait. Dependabot also checks for updates right after a change to `dependabot.yml` reaches `main`.
 
 [ADR-018](adr/018-dependency-pull-request-schedule.md) records why the pull requests are split this way.
 
@@ -128,7 +127,7 @@ The watchdog writes a `checked` result before it reports. A failed check after `
 
 ### CI pin refresh
 
-`refresh-action-shas.yml` starts when CI starts on a Dependabot pull request on the first day of a month. A cron run at 12:00 UTC covers a month in which Dependabot opens none. The workflow skips when a refresh pull request is already open. It updates full commit SHAs for GitHub Actions, the Playwright package and matching container image, the pre-commit hook version, and related repository pins.
+`refresh-action-shas.yml` starts when CI starts on a Dependabot pull request on the first day of a month. A cron run at 12:00 UTC covers a month in which Dependabot opens none. An automatic run skips when a refresh pull request is open or was already opened that month. A manual run does not check. On the day a pull request was opened it rebuilds that one, and on a later day it opens another. The workflow updates full commit SHAs for GitHub Actions, the Playwright package and matching container image, the pre-commit hook version, and related repository pins.
 
 The workflow targets the protected default branch with `commit-mode: force-pr`. `.github/actions/verified-commit` creates the commit and the pull request. The workflow uses the escalation App only for the credential check, token creation, and verified writeback. Missing escalation credentials produce a skipped summary instead of a write attempt.
 
@@ -165,4 +164,4 @@ Run `make security` to audit npm dependencies, Python dependencies from `uv.lock
 
 Review `config/security_audit.json` before changing an exception. Each entry requires a package, advisory, reason, and ISO `review_by` date. Set `ignore_only_without_fix` when a reported fix must invalidate the exception.
 
-Run `make check-overrides` to test removal in a temporary dependency tree without changing the repository. List direct development dependencies added solely for `$name` overrides in `npm_override_dev_dependencies` so the trial removes them too. An override is unneeded when removing it adds no audit problem and no affected copy of a package. Problems that the audit reports with every override in place do not count. An unneeded override fails the check in the `npm-overrides` CI job, and the scheduled audit raises an alert for it. Record each override's rationale, compatibility evidence, and removal criteria in an [ADR](adr/README.md).
+Run `make check-overrides` to test removal in a temporary dependency tree without changing the repository. Apply a new override to `package-lock.json` before you run the check. npm keeps existing nested entries, and an override that the lockfile does not apply looks unneeded. List direct development dependencies added solely for `$name` overrides in `npm_override_dev_dependencies` so the trial removes them too. An override is unneeded when removing it adds no npm advisory and no affected copy of a package. The comparison covers every advisory, including the ones a reviewed exception accepts. An unneeded override fails the check in the `npm-overrides` CI job, and the scheduled audit raises an alert for it. Record each override's rationale, compatibility evidence, and removal criteria in an [ADR](adr/README.md).

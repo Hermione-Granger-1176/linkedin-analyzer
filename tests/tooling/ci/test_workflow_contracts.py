@@ -45,6 +45,8 @@ EXPECTED_RESULT_VARIABLES = {
     "WEB_E2E_RESULT",
     "WEB_BENCHMARK_RESULT",
     "WEB_PAGE_SPEED_RESULT",
+    "NPM_OVERRIDES_RESULT",
+    "CONTAINER_IMAGE_RESULT",
 }
 
 GATED_CI_JOBS = {
@@ -54,6 +56,8 @@ GATED_CI_JOBS = {
     "web-e2e": "needs.changes.outputs.web == 'true'",
     "web-benchmark": "needs.changes.outputs.web == 'true'",
     "web-page-speed": "needs.changes.outputs.web == 'true'",
+    "npm-overrides": "needs.changes.outputs.overrides == 'true'",
+    "container-image": "needs.changes.outputs.container == 'true'",
 }
 
 
@@ -121,7 +125,7 @@ def test_github_app_token_actions_use_client_id_without_renaming_repository_vari
     """Use Client ID inputs while preserving every repository variable name."""
     source = _workflow_source()
     references = [match.group("ref") for match in TOKEN_ACTION_REFERENCE.finditer(source)]
-    assert len(references) == 3
+    assert len(references) == 2
     assert all(TOKEN_ACTION_SHA.fullmatch(reference) for reference in references)
 
     steps = _token_steps(source)
@@ -129,7 +133,7 @@ def test_github_app_token_actions_use_client_id_without_renaming_repository_vari
     for step in steps:
         assert CLIENT_ID_INPUT.search(step)
 
-    for variable in ("APP_ID", "ESCALATION_APP_ID", "AUDIT_APP_ID"):
+    for variable in ("ESCALATION_APP_ID", "AUDIT_APP_ID"):
         assert f"vars.{variable}" in source
 
 
@@ -187,8 +191,27 @@ def test_the_ci_result_job_passes_every_result_the_truth_table_reads() -> None:
     """
     environment = set(CI_RESULT_ENV_VARIABLE.findall(_ci_jobs()["ci-result"]))
 
-    assert environment == EXPECTED_RESULT_VARIABLES | {"PYTHON_CHANGED", "WEB_CHANGED"}
+    assert environment == EXPECTED_RESULT_VARIABLES | {
+        "PYTHON_CHANGED",
+        "WEB_CHANGED",
+        "OVERRIDES_CHANGED",
+        "CONTAINER_CHANGED",
+    }
     assert {job.variable for job in GATED_JOBS} == EXPECTED_RESULT_VARIABLES
+
+
+def test_every_dependabot_schedule_opens_at_the_same_time() -> None:
+    """Each schedule in dependabot.yml opens its pull request at 09:00 India time."""
+    config = yaml.safe_load((REPO_ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    entries = [*config["multi-ecosystem-groups"].values(), *config["updates"]]
+    schedules = [entry["schedule"] for entry in entries if "schedule" in entry]
+
+    # An update entry without a schedule takes the one its group declares.
+    for update in config["updates"]:
+        assert ("schedule" in update) != ("multi-ecosystem-group" in update)
+    assert {(schedule["time"], schedule["timezone"]) for schedule in schedules} == {
+        ("09:00", "Asia/Kolkata")
+    }
 
 
 def test_watchdog_alerts_distinguish_disabled_workflows_and_setup_failures():

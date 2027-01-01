@@ -9,9 +9,6 @@ REPO_ROOT = Path(__file__).parents[3]
 CI_SETUP = (REPO_ROOT / ".github/actions/ci-setup/action.yml").read_text(encoding="utf-8")
 CI_WORKFLOW = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
 AUDIT_WORKFLOW = (REPO_ROOT / ".github/workflows/dependency-audit.yml").read_text(encoding="utf-8")
-REFRESH_WORKFLOW = (REPO_ROOT / ".github/workflows/refresh-python-locks.yml").read_text(
-    encoding="utf-8"
-)
 PUBLISH_WORKFLOW = (REPO_ROOT / ".github/workflows/publish.yml").read_text(encoding="utf-8")
 
 
@@ -90,19 +87,12 @@ def test_e2e_uses_an_immutable_version_matched_playwright_container() -> None:
     assert "playwright install" not in CI_SETUP
 
 
-def test_specialized_workflows_share_setup_or_intentionally_skip_dependency_caches() -> None:
-    """Audit and lock-refresh jobs use the shared setup action or skip dependency caches."""
+def test_audit_workflow_shares_setup_and_adds_no_dependency_cache() -> None:
+    """Audit jobs use the shared setup action and no cache of their own."""
     assert AUDIT_WORKFLOW.count("uses: ./.github/actions/ci-setup") == 2
     assert "cache: npm" not in AUDIT_WORKFLOW
     assert "cache: pip" not in AUDIT_WORKFLOW
     assert "actions/cache@" not in AUDIT_WORKFLOW
-
-    assert (
-        len(re.findall(r"astral-sh/setup-uv@[0-9a-f]{40} # v\d+\.\d+\.\d+", REFRESH_WORKFLOW)) == 1
-    )
-    assert "enable-cache: false" in REFRESH_WORKFLOW
-    assert "actions/cache@" not in REFRESH_WORKFLOW
-    assert "python -m pip install" not in REFRESH_WORKFLOW
 
 
 def test_release_build_cache_is_registry_backed_and_shared_across_releases() -> None:

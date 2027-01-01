@@ -97,8 +97,8 @@ function runChecker({
     }
     const log = join(root, "npm-calls.jsonl");
     const npm = join(binDir, "npm");
-    // Fake npm: `audit --json` reports the braces advisory while the override is
-    // still needed, plus an optional leftover advisory no override can fix.
+    // Fake npm: `audit --json` reports the braces advisory when the override is
+    // gone but still needed, plus an optional leftover advisory no override can fix.
     writeFileSync(
         npm,
         `#!/usr/bin/env node
@@ -111,14 +111,15 @@ if (process.env.OVERRIDE_TEST_BLOCKED === "true") {
     process.exit(1);
 }
 if (process.argv[2] !== "audit") process.exit(0);
-const needed = process.env.OVERRIDE_TEST_FIXED !== "true" || Boolean(manifest.devDependencies?.braces);
-if (!needed && process.env.OVERRIDE_TEST_RAW) {
+const fixed = process.env.OVERRIDE_TEST_FIXED === "true" && !manifest.devDependencies?.braces;
+const vulnerable = !fixed && !manifest.overrides?.braces;
+if (process.env.OVERRIDE_TEST_RAW) {
     console.log(process.env.OVERRIDE_TEST_RAW);
     process.exit(1);
 }
 const advisory = (id, source, severity) => ({ source, severity, url: \`https://github.com/advisories/\${id}\` });
 const vulnerabilities = {};
-if (needed) {
+if (vulnerable) {
     vulnerabilities.braces = { name: "braces", via: [advisory("GHSA-GRV7-FG5C-XMJG", 2, "high")], fixAvailable: false };
 }
 if (process.env.OVERRIDE_TEST_LEFTOVER) {
@@ -179,12 +180,13 @@ it.each([
         return;
     }
     expect(result.stdout).toContain("still needed (audit failure)");
-    expect(calls).toEqual([
-        { command: "install", config },
-        { command: "audit", config },
-        { command: "install", config },
-        { command: "audit", config },
-    ]);
+    // One install and audit with the override in place, then two trials without it.
+    expect(calls).toEqual(
+        Array.from({ length: 3 }, () => [
+            { command: "install", config },
+            { command: "audit", config },
+        ]).flat(),
+    );
 });
 
 it.each([false, true])("detects upstream fix=%s without the temporary fork", (upstreamFixed) => {
@@ -193,7 +195,9 @@ it.each([false, true])("detects upstream fix=%s without the temporary fork", (up
     expect(result.stdout).toContain(
         upstreamFixed ? "All overrides are stale" : "still needed (audit failure)",
     );
-    for (const call of calls) {
+    // The first install and audit keep the override. The trials after them remove it.
+    expect(calls[0].manifest).toEqual(manifest);
+    for (const call of calls.slice(2)) {
         expect(call.manifest.overrides).toBeUndefined();
         expect(call.manifest.devDependencies).toEqual({ stylelint: "^17.0.0" });
     }
@@ -228,44 +232,49 @@ it("removes the temporary fork and its maintenance entry only when fixing a stal
     });
 });
 
-it.each([
-    { label: "a reviewed exception", exceptions: [deepmergeException()], stale: true },
-    { label: "no exception", exceptions: [], stale: false },
-])("judges a leftover advisory covered by $label", ({ exceptions, stale }) => {
-    const run = runChecker({ upstreamFixed: true, leftover: LEFTOVER, exceptions, fix: true });
-    if (!stale) {
-        expectOverridesKept(run);
-        return;
-    }
-    expect(run.result.status).toBe(0);
-    expect(run.result.stdout).toContain("All overrides are stale");
-    expect(JSON.parse(readFileSync(join(run.root, "package.json"), "utf8"))).toEqual({});
+it("removes a stale override when a reviewed exception covers the leftover advisory", () => {
+    const { result, root } = runChecker({
+        upstreamFixed: true,
+        leftover: LEFTOVER,
+        exceptions: [deepmergeException()],
+        fix: true,
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("All overrides are stale");
+    expect(JSON.parse(readFileSync(join(root, "package.json"), "utf8"))).toEqual({});
 });
 
-it.each([
+// The audit fails with and without the override, so the failure says nothing about it.
+const UNRELATED_FAILURES = [
+    { label: "an unreviewed advisory", leftover: LEFTOVER },
+    { label: "an unused exception", exceptions: [deepmergeException()] },
     {
         label: "an expired exception",
+        leftover: LEFTOVER,
         exceptions: [deepmergeException({ review_by: "2000-01-01" })],
     },
     {
         label: "a fix-restricted exception once a fix exists",
+        leftover: LEFTOVER,
         exceptions: [deepmergeException({ ignore_only_without_fix: true })],
         fixAvailable: true,
     },
     {
         label: "overlapping GHSA and source exceptions",
+        leftover: LEFTOVER,
         exceptions: [deepmergeException(), deepmergeException({ id: 1 })],
     },
-])("keeps overrides when the leftover finding has $label", ({ exceptions, fixAvailable }) => {
-    expectOverridesKept(
-        runChecker({
-            upstreamFixed: true,
-            leftover: LEFTOVER,
-            exceptions,
-            fixAvailable,
-            fix: true,
-        }),
-    );
+];
+
+it.each(UNRELATED_FAILURES)("finds a stale override despite $label", ({ label: _, ...options }) => {
+    const { result } = runChecker({ upstreamFixed: true, ...options });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("with every override in place");
+    expect(result.stdout).toContain("All overrides are stale");
+});
+
+it.each(UNRELATED_FAILURES)("keeps a needed override despite $label", ({ label: _, ...options }) => {
+    expectOverridesKept(runChecker({ ...options, fix: true }));
 });
 
 it("accepts a fix-restricted exception while no fix exists", () => {

@@ -42,13 +42,11 @@ if (!/^\^14\.\d+\.\d+$/u.test(dependencies.glob)) {
     );
 }
 
-const source = readFileSync(filterPath, "utf8");
+const source = readFileSync(filterPath, "utf8").replace(ORIGINAL, PATCHED);
 if (!source.includes(PATCHED)) {
-    if (!ORIGINAL.test(source)) {
-        fail(
-            `@sentry/bundler-plugins ${version} changed the patched code, so update or remove the patch.`,
-        );
-    }
-    writeFileSync(filterPath, source.replace(ORIGINAL, PATCHED));
+    fail(
+        `@sentry/bundler-plugins ${version} changed the patched code, so update or remove the patch.`,
+    );
 }
+writeFileSync(filterPath, source);
 console.log(`Sentry glob patch: applied to @sentry/bundler-plugins ${version}.`);

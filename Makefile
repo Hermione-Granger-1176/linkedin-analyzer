@@ -327,8 +327,6 @@ test-browser-xlsx: ## Download the real browser xlsx (chromium) and validate it 
 	BROWSER_XLSX_OUT="$$out_dir/Comments.xlsx" $(PLAYWRIGHT_LOCAL_RUN) $(NPM) run test:e2e -- --project=chromium web/e2e/browser-xlsx.e2e.spec.js; \
 	$(VENV_PYTHON) scripts/checks/validate_browser_xlsx.py --workbook "$$out_dir/Comments.xlsx" --expected web/e2e/fixtures/BrowserXlsx.expected.json
 
-# The image entry point is the CLI. It imports pandas at startup, and the export
-# run also loads the Excel writer on the image's own Python version.
 container-smoke: ## Build the release container image and clean one export with it
 	$(DOCKER) build --tag linkedin-analyzer:smoke .
 	$(DOCKER) run --rm linkedin-analyzer:smoke --version

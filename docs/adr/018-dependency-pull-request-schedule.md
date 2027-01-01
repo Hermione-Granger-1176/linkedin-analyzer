@@ -6,7 +6,7 @@
 
 Dependabot opened this repository's update pull requests at whatever time GitHub picked for each entry, and the CI pin refresh ran hours after its cron time. In December 2026 that came to 18 pull requests at scattered times, and each one needed a person to look at it.
 
-The next step is to let a pull request merge itself when every check passes. Three gaps made that unsafe:
+Three gaps made it unsafe to let a pull request merge itself when every check passes, as [ADR-019](019-self-merging-dependency-pull-requests.md) does:
 
 - Nothing in CI built the container image. The last release was on July 3, 2026, so no Docker or container pip update since then had been built, including the move to Python 3.15.
 - `make check-overrides` ran only in the Monday audit, after the merge. Pull request #373 in December passed with an override that was no longer needed, and removing the override took a second pull request, #375.
@@ -36,7 +36,6 @@ The next step is to let a pull request merge itself when every check passes. Thr
 - An override that a newer release of the parent package makes unnecessary stays until `package-lock.json` has that release.
 - When removing the override moves a vulnerable copy or changes its version, the check keeps the override although it may no longer be needed.
 - `container-image` builds for amd64 only. A release also builds for arm64, so a package without an arm64 wheel still fails there first.
-- The CI pin refresh takes new releases without a wait. It needs one before its pull requests can merge themselves.
 - Nothing repairs a stale `uv.lock` automatically. Run `make lock` and commit the result.
 
 ## Validation

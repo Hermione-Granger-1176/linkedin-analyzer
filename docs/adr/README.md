@@ -22,5 +22,6 @@ These records preserve the reasoning behind choices that affect the repository's
 - [ADR-016: npm override for minimatch under archiver-node](016-minimatch-override-under-archiver-node.md)
 - [ADR-017: Patch for the Sentry upload filter under glob 15](017-sentry-glob-15-patch.md)
 - [ADR-018: One schedule and stricter checks for dependency pull requests](018-dependency-pull-request-schedule.md)
+- [ADR-019: Dependency pull requests merge themselves](019-self-merging-dependency-pull-requests.md)
 
 When adding a record, use the next number, keep the file name descriptive, and link it from this page. Use the existing sections for context, decision, consequences, and validation when they apply.

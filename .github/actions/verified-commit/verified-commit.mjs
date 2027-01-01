@@ -450,7 +450,7 @@ export async function runVerifiedCommit({
                     branchName,
                 },
                 expectedHeadOid: headSha,
-                message: { headline },
+                message: { headline, body: env.COMMIT_BODY },
                 fileChanges: { additions, deletions },
             },
         });

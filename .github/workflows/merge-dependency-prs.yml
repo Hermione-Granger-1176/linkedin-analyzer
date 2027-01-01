@@ -1,0 +1,151 @@
+name: Merge Dependency PRs
+
+# Merges a dependency pull request when every check passes. Disable this workflow to stop that.
+# Every script comes from main, and no job reads the event or checks out a pull request.
+# Rules: docs/ci.md, "Dependency pull requests that merge themselves".
+# Web Smoke runs twice a day and picks up a pull request whose last check finished late.
+on:
+  workflow_run:
+    workflows: [CI, CodeQL, Dependency Review, Web Smoke]
+    types: [completed]
+    branches: [main, "dependabot/**", "ci/refresh-ci-pins-*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  choose:
+    name: Choose a pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: read
+      statuses: read
+    outputs:
+      action: ${{ steps.choose.outputs.action }}
+      number: ${{ steps.choose.outputs.number }}
+      sha: ${{ steps.choose.outputs.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Judge every dependency pull request
+        id: choose
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          make ci-choose-dependency-pr | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Only main can use the environments that hold the keys of the two Apps.
+  approve:
+    name: Approve
+    needs: choose
+    if: needs.choose.outputs.action == 'merge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: dependency-approval
+    steps:
+      - name: Create approval token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        id: app-token
+        with:
+          client-id: ${{ vars.APPROVAL_APP_ID }}
+          private-key: ${{ secrets.APPROVAL_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+
+      - name: Approve the checked commit
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PULL: repos/${{ github.repository }}/pulls/${{ needs.choose.outputs.number }}
+          SHA: ${{ needs.choose.outputs.sha }}
+        run: |
+          [ "$(gh api "$PULL" --jq .head.sha)" = "$SHA" ]
+          gh api "$PULL/reviews" -f event=APPROVE -f commit_id="$SHA" --jq .html_url
+
+  # GitHub refuses a merge or an update when the branch has moved past the SHA it is given.
+  merge:
+    name: Merge or update
+    needs: [choose, approve]
+    if: >-
+      !cancelled() && (needs.approve.result == 'success' ||
+      needs.choose.outputs.action == 'update')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: dependency-updates
+    permissions:
+      checks: read
+      contents: read
+      pull-requests: read
+      statuses: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Create primary token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        id: app-token
+        with:
+          client-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - name: Judge the pull request again
+        id: again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.choose.outputs.number }}
+          SHA: ${{ needs.choose.outputs.sha }}
+        run: make ci-choose-dependency-pr pr_num="$NUMBER" sha="$SHA"
+
+      - name: Merge or update the checked commit
+        if: steps.again.outputs.action == needs.choose.outputs.action
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          ACTION: ${{ needs.choose.outputs.action }}
+          PULL: repos/${{ github.repository }}/pulls/${{ needs.choose.outputs.number }}
+          SHA: ${{ needs.choose.outputs.sha }}
+        run: |
+          if [ "$ACTION" = merge ]; then
+            gh api -X PUT "$PULL/merge" -f merge_method=squash -f sha="$SHA" --jq .message
+          else
+            gh api -X PUT "$PULL/update-branch" -f expected_head_sha="$SHA" --jq .message
+          fi
+
+  report-failure:
+    needs: [choose, approve, merge]
+    if: failure()
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/alert-issue.yml
+    with:
+      title: Dependency pull requests cannot merge themselves
+      label: merge-dependency-prs
+      state: open
+      detail: Read the failed step in this run. A later run tries again.
+
+  report-recovery:
+    needs: merge
+    if: "!cancelled() && needs.merge.result == 'success'"
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/alert-issue.yml
+    with:
+      title: Dependency pull requests cannot merge themselves
+      label: merge-dependency-prs
+      state: close

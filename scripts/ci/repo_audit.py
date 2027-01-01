@@ -46,13 +46,13 @@ EXPECTED_REQUIRED_CHECKS = frozenset(
     }
 )
 
-# The three GitHub Apps: the primary app that commits, the escalation app that
-# opens the CI pin refresh pull request, and the audit app that runs this check on
-# a schedule. All six values are audited, since a missing value turns a workflow
-# step into a quiet skip. The audit app's own pair is included.
-EXPECTED_VARIABLES = frozenset({"APP_ID", "ESCALATION_APP_ID", "AUDIT_APP_ID"})
-EXPECTED_SECRETS = frozenset(
-    {"APP_PRIVATE_KEY", "ESCALATION_APP_PRIVATE_KEY", "AUDIT_APP_PRIVATE_KEY"}
+# The audit App runs this check on a schedule. The IDs and keys of the other Apps are in
+# environments, whose contents this check cannot list.
+EXPECTED_VARIABLES = frozenset({"AUDIT_APP_ID"})
+EXPECTED_SECRETS = frozenset({"AUDIT_APP_PRIVATE_KEY"})
+# A workflow on any branch can read a repository secret.
+ENVIRONMENT_SECRETS = frozenset(
+    {"APP_PRIVATE_KEY", "APPROVAL_APP_PRIVATE_KEY", "ESCALATION_APP_PRIVATE_KEY"}
 )
 
 # Platform features that no job in this repository provides. Push protection
@@ -88,6 +88,9 @@ EXPECTED_PYPI_CAN_ADMINS_BYPASS = True
 EXPECTED_PYPI_PREVENT_SELF_REVIEW = False
 EXPECTED_PYPI_DEPLOYMENT_POLICIES = frozenset({"tag v*"})
 
+MAIN_ONLY_ENVIRONMENTS = ("dependency-approval", "dependency-updates")
+EXPECTED_MAIN_ONLY_POLICIES = frozenset({"branch main"})
+
 RELEASE_TAG_RULESET_NAME = "Protect version tags"
 EXPECTED_RELEASE_TAG_RULESET_TARGET = "tag"
 EXPECTED_RELEASE_TAG_RULESET_ENFORCEMENT = "active"
@@ -100,6 +103,13 @@ REQUIRED_PROTECTION_BLOCKS = {
     "required_signatures": "does not require signed commits",
     "required_linear_history": "does not require linear history",
     "required_conversation_resolution": "does not require conversation resolution",
+}
+
+# Review rules that must be on. Without them, an approval by the approvals App could stand
+# for a commit that someone pushed after it.
+REQUIRED_REVIEW_RULES = {
+    "dismiss_stale_reviews": "keeps an approval after a new push",
+    "require_last_push_approval": "does not require approval of the last push",
 }
 
 # Branch protection blocks that must report ``enabled: false``. These two allow
@@ -305,25 +315,21 @@ def extract_environment_reviewers(payload: object) -> tuple[set[str], bool | Non
 def extract_deployment_policies(payload: object) -> set[str]:
     """Return ``"<type> <name>"`` entries from an environment's branch policy list."""
     if not isinstance(payload, dict):
-        raise GhError(f"{PYPI_ENVIRONMENT_NAME} deployment branch policies must be a JSON object.")
+        raise GhError("Environment deployment branch policies must be a JSON object.")
     raw_policies = payload.get("branch_policies")
     if not isinstance(raw_policies, list):
-        raise GhError(f"{PYPI_ENVIRONMENT_NAME} branch_policies must be a JSON array.")
+        raise GhError("Environment branch_policies must be a JSON array.")
 
     policies: set[str] = set()
     for raw_policy in raw_policies:
         if not isinstance(raw_policy, dict):
-            raise GhError(f"{PYPI_ENVIRONMENT_NAME} branch_policies contains a non-object entry.")
+            raise GhError("Environment branch_policies contains a non-object entry.")
         name = raw_policy.get("name")
         if not isinstance(name, str) or not name:
-            raise GhError(
-                f"{PYPI_ENVIRONMENT_NAME} branch_policies contains an entry without a name."
-            )
+            raise GhError("Environment branch_policies contains an entry without a name.")
         policy_type = raw_policy.get("type")
         if not isinstance(policy_type, str) or not policy_type:
-            raise GhError(
-                f"{PYPI_ENVIRONMENT_NAME} branch_policies contains an entry without a type."
-            )
+            raise GhError("Environment branch_policies contains an entry without a type.")
         policies.add(f"{policy_type} {name}")
     return policies
 
@@ -522,6 +528,19 @@ def audit_pypi_environment(
     return findings
 
 
+def audit_main_only_environment(
+    name: str, payload: dict[str, object], deployment_policies: dict[str, object] | None
+) -> list[str]:
+    """Audit that main is the only ref that can use an environment."""
+    if not _uses_custom_deployment_policies(payload):
+        return [f"{name} is not limited to selected branches"]
+    return _exact_match_findings(
+        extract_deployment_policies(deployment_policies),
+        EXPECTED_MAIN_ONLY_POLICIES,
+        f"{name} deployment refs",
+    )
+
+
 def audit_release_tag_rulesets(rulesets: list[dict[str, object]]) -> list[str]:
     """Audit the active ruleset protecting version tags."""
     matching = []
@@ -606,17 +625,26 @@ def audit_protection(protection: dict[str, object] | None, *, default_branch: st
         return [f"{default_branch} has no branch protection at all"]
 
     findings = []
+    checks = protection.get("required_status_checks")
     missing_checks = EXPECTED_REQUIRED_CHECKS - extract_required_checks(protection)
     if missing_checks:
         findings.append(f"{label} is missing required checks: " + ", ".join(sorted(missing_checks)))
+    elif isinstance(checks, dict) and checks.get("strict") is not True:
+        findings.append(f"{label} does not require branches to be up to date")
 
     reviews = protection.get("required_pull_request_reviews")
-    approvals = None
-    if isinstance(reviews, dict):
-        approvals = reviews.get("required_approving_review_count")
+    if not isinstance(reviews, dict):
+        reviews = {}
+    approvals = reviews.get("required_approving_review_count")
     # bool is excluded because it subclasses int.
     if not isinstance(approvals, int) or isinstance(approvals, bool) or approvals < 1:
         findings.append(f"{label} does not require at least 1 approving review")
+    else:
+        findings.extend(
+            f"{label} {description}"
+            for key, description in REQUIRED_REVIEW_RULES.items()
+            if reviews.get(key) is not True
+        )
 
     for key, description in sorted(REQUIRED_PROTECTION_BLOCKS.items()):
         if not _block_enabled(protection, key):
@@ -638,10 +666,30 @@ class _RepoSettings:
     selected_actions: dict[str, object] | None
     pypi_environment: dict[str, object]
     deployment_policies: dict[str, object] | None
+    main_only_environments: dict[str, tuple[dict[str, object], dict[str, object] | None]]
     rulesets: list[dict[str, object]]
     protection: dict[str, object] | None
     variables: dict[str, object]
     secrets: dict[str, object]
+
+
+def _fetch_environment(
+    repo: str,
+    name: str,
+    *,
+    run_fn: gh_runner.RunFunction | None = None,
+) -> tuple[dict[str, object], dict[str, object] | None]:
+    """Fetch an environment, and its deployment branch policies when it has its own list."""
+    path = f"repos/{repo}/environments/{name}"
+    environment = _fetch_object(path, f"{name} environment", run_fn=run_fn)
+    policies = None
+    if _uses_custom_deployment_policies(environment):
+        policies = _fetch_object(
+            f"{path}/deployment-branch-policies",
+            f"{name} deployment branch policies",
+            run_fn=run_fn,
+        )
+    return environment, policies
 
 
 def _fetch_repo_settings(
@@ -662,28 +710,27 @@ def _fetch_repo_settings(
             "Selected Actions settings",
             run_fn=run_fn,
         )
-    pypi_environment = _fetch_object(
-        f"repos/{repo}/environments/{PYPI_ENVIRONMENT_NAME}",
-        f"{PYPI_ENVIRONMENT_NAME} environment",
-        run_fn=run_fn,
+    pypi_environment, deployment_policies = _fetch_environment(
+        repo, PYPI_ENVIRONMENT_NAME, run_fn=run_fn
     )
-    deployment_policies = None
-    if _uses_custom_deployment_policies(pypi_environment):
-        deployment_policies = _fetch_object(
-            f"repos/{repo}/environments/{PYPI_ENVIRONMENT_NAME}/deployment-branch-policies",
-            f"{PYPI_ENVIRONMENT_NAME} deployment branch policies",
-            run_fn=run_fn,
-        )
+    main_only_environments = {
+        name: _fetch_environment(repo, name, run_fn=run_fn) for name in MAIN_ONLY_ENVIRONMENTS
+    }
     rulesets = _fetch_ruleset_details(repo, run_fn=run_fn)
     protection = _fetch_protection(repo, default_branch, run_fn=run_fn)
-    variables = _fetch_object(f"repos/{repo}/actions/variables", "Actions variables", run_fn=run_fn)
-    secrets = _fetch_object(f"repos/{repo}/actions/secrets", "Actions secrets", run_fn=run_fn)
+    variables = _fetch_object(
+        f"repos/{repo}/actions/variables?per_page=30", "Actions variables", run_fn=run_fn
+    )
+    secrets = _fetch_object(
+        f"repos/{repo}/actions/secrets?per_page=100", "Actions secrets", run_fn=run_fn
+    )
     return _RepoSettings(
         repository=repository,
         actions_permissions=actions_permissions,
         selected_actions=selected_actions,
         pypi_environment=pypi_environment,
         deployment_policies=deployment_policies,
+        main_only_environments=main_only_environments,
         rulesets=rulesets,
         protection=protection,
         variables=variables,
@@ -696,6 +743,8 @@ def _audit_settings(settings: _RepoSettings, *, default_branch: str) -> list[str
     findings = audit_repository(settings.repository, default_branch=default_branch)
     findings.extend(audit_actions(settings.actions_permissions, settings.selected_actions))
     findings.extend(audit_pypi_environment(settings.pypi_environment, settings.deployment_policies))
+    for name, (environment, policies) in settings.main_only_environments.items():
+        findings.extend(audit_main_only_environment(name, environment, policies))
     findings.extend(audit_release_tag_rulesets(settings.rulesets))
     findings.extend(audit_protection(settings.protection, default_branch=default_branch))
     findings.extend(
@@ -705,12 +754,11 @@ def _audit_settings(settings: _RepoSettings, *, default_branch: str) -> list[str
             "repository variables",
         )
     )
+    secrets = collect_named_items(settings.secrets, "secrets")
+    findings.extend(_missing(secrets, EXPECTED_SECRETS, "repository secrets"))
     findings.extend(
-        _missing(
-            collect_named_items(settings.secrets, "secrets"),
-            EXPECTED_SECRETS,
-            "repository secrets",
-        )
+        f"{name} is a repository secret, which every branch can read"
+        for name in sorted(secrets & ENVIRONMENT_SECRETS)
     )
     return findings
 

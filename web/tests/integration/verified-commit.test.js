@@ -7,6 +7,7 @@ import {
     CREATE_COMMIT_MUTATION,
     isCliEntrypoint,
     parseDiffOutput,
+    runVerifiedCommit,
     selectReusablePull,
 } from "../../../.github/actions/verified-commit/verified-commit.mjs";
 
@@ -134,5 +135,38 @@ describe("verified commit action helpers", () => {
         const newer = { number: 219, state: "closed", merged_at: null };
 
         expect(selectReusablePull([older, newer])).toBe(newer);
+    });
+
+    it("sends the commit body with the headline", async () => {
+        const requests = [];
+        const env = {
+            GITHUB_OUTPUT: "output",
+            GITHUB_REPOSITORY: "owner/repo",
+            GH_TOKEN_INPUT: "token",
+            BASE_BRANCH: "main",
+            COMMIT_HEADLINE: "Refresh CI pins",
+            COMMIT_BODY: "Updates `package` from 1.0.0 to 1.1.0",
+            COMMIT_MODE: "direct",
+        };
+        await runVerifiedCommit({
+            env,
+            execFileSyncImpl: (_command, args) =>
+                args[0] === "diff" ? "M\tMakefile" : Buffer.from("content"),
+            appendFileSyncImpl: () => {},
+            consoleObj: { log: () => {} },
+            fetchDependencies: {
+                fetchImpl: async (_url, options) => {
+                    requests.push(JSON.parse(options.body));
+                    const commit = { oid: "a", url: "https://example.test/commit" };
+                    return Response.json({ data: { createCommitOnBranch: { commit } } });
+                },
+            },
+        });
+
+        expect(requests).toHaveLength(1);
+        expect(requests[0].variables.input.message).toEqual({
+            headline: env.COMMIT_HEADLINE,
+            body: env.COMMIT_BODY,
+        });
     });
 });

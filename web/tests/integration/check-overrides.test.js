@@ -50,6 +50,7 @@ function deepmergeException(fields = {}) {
 function runChecker({
     configured = true,
     blocked = false,
+    silent = false,
     upstreamFixed = false,
     fork = false,
     temporary = fork,
@@ -115,6 +116,9 @@ if (process.env.OVERRIDE_TEST_BLOCKED === "true") {
     console.error("npm error code EALLOWREMOTE");
     process.exit(1);
 }
+if (process.env.OVERRIDE_TEST_SILENT === process.argv[2]) {
+    process.exit(1);
+}
 const conflict = process.env.OVERRIDE_TEST_CONFLICT;
 if (conflict === "always" || (conflict === "trial" && !manifest.overrides?.braces)) {
     console.error("npm error code ERESOLVE");
@@ -163,6 +167,7 @@ process.exit(Object.keys(vulnerabilities).length > 0 ? 1 : 0);
             PATH: `${binDir}:${process.env.PATH}`,
             OVERRIDE_TEST_LOG: log,
             OVERRIDE_TEST_BLOCKED: String(blocked),
+            OVERRIDE_TEST_SILENT: String(silent),
             OVERRIDE_TEST_FIXED: String(upstreamFixed),
             OVERRIDE_TEST_LEFTOVER: leftover ?? "",
             OVERRIDE_TEST_COPIES: JSON.stringify(copies),
@@ -206,7 +211,6 @@ it.each([
         return;
     }
     expect(result.stdout).toContain("still needed (audit failure)");
-    // One install and audit with the override in place, then two trials without it.
     expect(calls).toEqual(
         Array.from({ length: 3 }, () => [
             { command: "install", config },
@@ -221,7 +225,6 @@ it.each([false, true])("detects upstream fix=%s without the temporary fork", (up
     expect(result.stdout).toContain(
         upstreamFixed ? "All overrides are stale" : "still needed (audit failure)",
     );
-    // The first install and audit keep the override. The trials after them remove it.
     expect(calls[0].manifest).toEqual(manifest);
     for (const call of calls.slice(2)) {
         expect(call.manifest.overrides).toBeUndefined();
@@ -258,8 +261,6 @@ it("removes the temporary fork and its maintenance entry only when fixing a stal
     });
 });
 
-// npm reports the leftover advisory with and without the override, so neither it nor
-// an exception for it says anything about the override.
 const UNRELATED_FINDINGS = [
     { label: "an unreviewed advisory", leftover: LEFTOVER },
     { label: "a reviewed advisory", leftover: LEFTOVER, exceptions: [deepmergeException()] },
@@ -400,4 +401,11 @@ it("resolves a relative interpreter path against the repository", () => {
     });
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("All overrides are stale");
+});
+
+it("names the failed command when npm prints nothing", () => {
+    const { result } = runChecker({ silent: "install" });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("npm installation failed");
+    expect(result.stderr).toContain("Command failed: npm install --package-lock-only");
 });

@@ -72,12 +72,12 @@ describe("patch-sentry-glob", () => {
         },
     );
 
-    it("skips lockfile-only installs, which have no installed package", () => {
+    it("skips installs without the Sentry package", () => {
         const result = spawnSync(process.execPath, [SCRIPT, join(packageDir, "missing")], {
             encoding: "utf8",
-            env: { ...process.env, npm_config_package_lock_only: "true" },
         });
 
         expect(result.status).toBe(0);
+        expect(result.stdout).toContain("not installed, so nothing to patch");
     });
 });

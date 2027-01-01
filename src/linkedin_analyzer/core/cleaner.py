@@ -114,8 +114,8 @@ def _read_csv_with_fallback(
             "Pass --encoding to choose the correct encoding if characters look wrong.",
             input_path,
         )
-    frame = pd.read_csv(StringIO(text), **csv_kwargs)
-    return frame
+    decoded_frame: pd.DataFrame = pd.read_csv(StringIO(text), **csv_kwargs)
+    return decoded_frame
 
 
 def _log_dropped(before: int, after: int, reason: str) -> None:

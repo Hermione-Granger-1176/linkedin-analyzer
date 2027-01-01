@@ -39,8 +39,8 @@ dev = [
     "vulture>=2.14",
     "pandas-stubs>=3.1.2.261202",
     "yamllint>=1.38.0",
-    "PyYAML>=6.0.3",
-    "types-PyYAML>=6.0.12",
+    "pyyaml>=6.0.5",
+    "types-pyyaml>=6.0.12.20261223",
 ]
 
 [tool.uv]

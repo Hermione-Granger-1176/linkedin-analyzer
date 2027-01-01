@@ -128,7 +128,7 @@ The watchdog writes a `checked` result before it reports. A failed check after `
 
 ### CI pin refresh
 
-`refresh-action-shas.yml` starts when CI starts on a Dependabot pull request on the first day of a month. A cron run later that day covers a month in which Dependabot opens none. The workflow skips when a refresh pull request is already open. It updates full commit SHAs for GitHub Actions, the Playwright package and matching container image, the pre-commit hook version, and related repository pins.
+`refresh-action-shas.yml` starts when CI starts on a Dependabot pull request on the first day of a month. A cron run at 12:00 UTC covers a month in which Dependabot opens none. The workflow skips when a refresh pull request is already open. It updates full commit SHAs for GitHub Actions, the Playwright package and matching container image, the pre-commit hook version, and related repository pins.
 
 The workflow targets the protected default branch with `commit-mode: force-pr`. `.github/actions/verified-commit` creates the commit and the pull request. The workflow uses the escalation App only for the credential check, token creation, and verified writeback. Missing escalation credentials produce a skipped summary instead of a write attempt.
 
@@ -165,4 +165,4 @@ Run `make security` to audit npm dependencies, Python dependencies from `uv.lock
 
 Review `config/security_audit.json` before changing an exception. Each entry requires a package, advisory, reason, and ISO `review_by` date. Set `ignore_only_without_fix` when a reported fix must invalidate the exception.
 
-Run `make check-overrides` to test removal in a temporary dependency tree without changing the repository. List direct development dependencies added solely for `$name` overrides in `npm_override_dev_dependencies` so the trial removes them too. An override is unneeded when removing it adds no audit problem. Problems that the audit reports with every override in place do not count. An unneeded override fails the check in the `npm-overrides` CI job, and the scheduled audit raises an alert for it. Record each override's rationale, compatibility evidence, and removal criteria in an [ADR](adr/README.md).
+Run `make check-overrides` to test removal in a temporary dependency tree without changing the repository. List direct development dependencies added solely for `$name` overrides in `npm_override_dev_dependencies` so the trial removes them too. An override is unneeded when removing it adds no audit problem and no affected copy of a package. Problems that the audit reports with every override in place do not count. An unneeded override fails the check in the `npm-overrides` CI job, and the scheduled audit raises an alert for it. Record each override's rationale, compatibility evidence, and removal criteria in an [ADR](adr/README.md).

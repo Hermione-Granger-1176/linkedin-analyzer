@@ -481,6 +481,26 @@ def test_audit_reports_unreviewed_vulnerability() -> None:
     assert errors == ("Unreviewed npm vulnerability: left-pad high GHSA-aaaa-bbbb-cccc",)
 
 
+def test_audit_reports_how_many_copies_are_affected() -> None:
+    """Name the number of affected installs when npm lists more than one."""
+    payload: dict[str, object] = {
+        "vulnerabilities": {
+            "left-pad": {
+                "via": [{"source": 1, "severity": "high"}],
+                "nodes": ["node_modules/left-pad", "node_modules/a/node_modules/left-pad"],
+                "fixAvailable": False,
+            }
+        }
+    }
+    _ignored, errors = run_npm_audit._audit_npm_dependencies(
+        today=date(2026, 1, 1),
+        exceptions=(),
+        findings=run_npm_audit._parse_npm_audit(payload),
+    )
+
+    assert errors == ("Unreviewed npm vulnerability: left-pad high 1 (2 copies)",)
+
+
 def test_audit_allows_reviewed_unfixed_vulnerability() -> None:
     """Accept a reviewed exception while no fix is available."""
     exception = _exception(ignore_only_without_fix=True)

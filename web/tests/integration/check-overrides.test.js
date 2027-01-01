@@ -56,6 +56,7 @@ function runChecker({
     fix = false,
     leftover = null,
     fixAvailable = false,
+    otherCopy = false,
     rawReport = null,
     exceptions = [],
     auditPython = process.env.AUDIT_PYTHON || "python3",
@@ -119,8 +120,12 @@ if (process.env.OVERRIDE_TEST_RAW) {
 }
 const advisory = (id, source, severity) => ({ source, severity, url: \`https://github.com/advisories/\${id}\` });
 const vulnerabilities = {};
-if (vulnerable) {
-    vulnerabilities.braces = { name: "braces", via: [advisory("GHSA-GRV7-FG5C-XMJG", 2, "high")], fixAvailable: false };
+const nodes = [
+    ...(process.env.OVERRIDE_TEST_OTHER_COPY === "true" ? ["node_modules/other/node_modules/braces"] : []),
+    ...(vulnerable ? ["node_modules/braces"] : []),
+];
+if (nodes.length > 0) {
+    vulnerabilities.braces = { name: "braces", nodes, via: [advisory("GHSA-GRV7-FG5C-XMJG", 2, "high")], fixAvailable: false };
 }
 if (process.env.OVERRIDE_TEST_LEFTOVER) {
     const [name, id] = process.env.OVERRIDE_TEST_LEFTOVER.split(" ");
@@ -142,6 +147,7 @@ process.exit(Object.keys(vulnerabilities).length > 0 ? 1 : 0);
             OVERRIDE_TEST_FIXED: String(upstreamFixed),
             OVERRIDE_TEST_LEFTOVER: leftover ?? "",
             OVERRIDE_TEST_FIX_AVAILABLE: String(fixAvailable),
+            OVERRIDE_TEST_OTHER_COPY: String(otherCopy),
             OVERRIDE_TEST_RAW: rawReport ?? "",
             AUDIT_PYTHON: auditPython,
         },
@@ -275,6 +281,16 @@ it.each(UNRELATED_FAILURES)("finds a stale override despite $label", ({ label: _
 
 it.each(UNRELATED_FAILURES)("keeps a needed override despite $label", ({ label: _, ...options }) => {
     expectOverridesKept(runChecker({ ...options, fix: true }));
+});
+
+it.each([true, false])("counts affected copies when another copy has the advisory, fixed=%s", (upstreamFixed) => {
+    const run = runChecker({ otherCopy: true, upstreamFixed });
+    if (!upstreamFixed) {
+        expectOverridesKept(run);
+        return;
+    }
+    expect(run.result.status).toBe(1);
+    expect(run.result.stdout).toContain("All overrides are stale");
 });
 
 it("accepts a fix-restricted exception while no fix exists", () => {

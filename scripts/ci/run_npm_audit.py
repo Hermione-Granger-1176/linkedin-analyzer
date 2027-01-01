@@ -52,13 +52,18 @@ def _is_gated(severity: str, audit_level: str) -> bool:
 
 @dataclass(frozen=True)
 class NpmVulnerabilityFinding:
-    """One advisory reported by ``npm audit`` for a package."""
+    """One advisory reported by ``npm audit`` for a package.
+
+    ``copies`` counts the affected installs of the package. npm reports them for
+    the package, not for each advisory.
+    """
 
     advisory_id: str
     aliases: tuple[str, ...]
     package: str
     severity: str
     fix_available: bool
+    copies: int = 1
 
     @property
     def all_ids(self) -> tuple[str, ...]:
@@ -94,7 +99,7 @@ def _advisory_ids(via: dict[str, object]) -> tuple[str, tuple[str, ...]]:
 
 
 def _parse_advisory(
-    via: object, *, package: str, fix_available: bool
+    via: object, *, package: str, fix_available: bool, copies: int = 1
 ) -> NpmVulnerabilityFinding | None:
     """Parse one ``via`` entry into a finding, or None for a package reference."""
     # ``via`` items are either advisory objects or bare package-name strings
@@ -120,6 +125,7 @@ def _parse_advisory(
         package=package,
         severity=severity,
         fix_available=fix_available,
+        copies=copies,
     )
 
 
@@ -170,8 +176,12 @@ def _parse_npm_audit(payload: dict[str, object]) -> tuple[NpmVulnerabilityFindin
         if not isinstance(package_value, str) or not package_value.strip():
             raise ValueError(f"npm audit vulnerability has an invalid package name: {name}")
         package = package_value.strip()
+        nodes = node.get("nodes")
+        copies = len(nodes) if isinstance(nodes, list) else 1
         for entry in via:
-            finding = _parse_advisory(entry, package=package, fix_available=fix_available)
+            finding = _parse_advisory(
+                entry, package=package, fix_available=fix_available, copies=copies
+            )
             if finding is not None:
                 findings.append(finding)
 
@@ -310,9 +320,10 @@ def _audit_npm_dependencies(
             continue
 
         if not matching:
+            suffix = f" ({finding.copies} copies)" if finding.copies > 1 else ""
             errors.append(
                 "Unreviewed npm vulnerability: "
-                f"{finding.package} {finding.severity} {finding.advisory_id}"
+                f"{finding.package} {finding.severity} {finding.advisory_id}{suffix}"
             )
             continue
 

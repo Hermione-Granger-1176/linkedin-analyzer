@@ -7,7 +7,8 @@
  * `npm install --package-lock-only`, then runs the policy-driven audit from
  * scripts/ci/run_npm_audit.py. It does this once with every override in place
  * and again with overrides removed. An override is stale when removing it adds
- * no audit problem, so a problem that is there either way does not count.
+ * no audit problem and no affected copy of a package. A problem that is there
+ * either way does not count.
  * Temporary dev dependencies listed in config/security_audit.json are removed
  * alongside their overrides.
  *
@@ -123,13 +124,21 @@ const saveRemoval = (overridesToRemove) => {
 };
 
 /**
- * Lists the problems the audit policy printed for a rejected audit.
+ * Maps each problem the audit policy printed to its number of affected copies.
  * @param {{ stdout?: Buffer | string }} err
  */
 const auditProblems = (err) => {
     const lines = (err.stdout ?? "").toString().split("\n");
     const heading = lines.indexOf("npm dependency audit failed:");
-    return lines.slice(heading + 1).filter((line) => line.startsWith("- "));
+    return new Map(
+        lines
+            .slice(heading + 1)
+            .filter((line) => line.startsWith("- "))
+            .map((line) => {
+                const copies = / \((\d+) copies\)$/u.exec(line);
+                return [line.slice(0, copies?.index), Number(copies?.[1] ?? 1)];
+            }),
+    );
 };
 
 const testWithout = (overridesToRemove) => {
@@ -177,7 +186,7 @@ const testWithout = (overridesToRemove) => {
     }
 
     cleanup();
-    return { phase: "audit", problems: [] };
+    return { phase: "audit", problems: new Map() };
 };
 
 /* ------------------------------------------------------------------ */
@@ -203,15 +212,17 @@ try {
 /* ------------------------------------------------------------------ */
 const baseline = testWithout([]);
 requireValidInstall(baseline, { allowConflict: false });
-if (baseline.problems.length > 0) {
+if (baseline.problems.size > 0) {
     console.log("The audit reports these problems with every override in place, so they do not");
     console.log("count toward keeping one:");
-    console.log(`${baseline.problems.join("\n")}\n`);
+    console.log(`${[...baseline.problems.keys()].join("\n")}\n`);
 }
 
 const isStale = (result) =>
     result.phase === "audit" &&
-    result.problems.every((problem) => baseline.problems.includes(problem));
+    [...result.problems].every(
+        ([problem, copies]) => copies <= (baseline.problems.get(problem) ?? 0),
+    );
 
 /* ------------------------------------------------------------------ */
 /* 2. Try removing ALL overrides at once (fast path)                   */

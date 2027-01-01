@@ -20,7 +20,7 @@ The next step is to let a pull request merge itself when every check passes. Thr
 - Scheduled updates wait 7 days after a release. Most malicious releases are found and removed sooner. Security updates do not wait.
 - The CI pin refresh starts from Dependabot's pull requests on the first day of the month, because GitHub starts cron runs hours late.
 - CI checks npm overrides and the container image in two new jobs. `scripts/ci/job_gating.py` decides which changes need them.
-- The override check compares the audit with and without each override. Only a problem that removal adds keeps an override.
+- The override check compares the audit with and without each override. An override stays when removing it adds a problem or another affected copy of a package.
 - `make lock-check` in the quick gates replaces the two workflows that refreshed `uv.lock` on Dependabot branches. They last changed a pull request on July 1, 2026, because Dependabot now updates `uv.lock` itself.
 
 ## Rejected alternatives
@@ -33,7 +33,7 @@ The next step is to let a pull request merge itself when every check passes. Thr
 
 - GitHub sends no security alerts for Actions that are pinned to a commit SHA, so a fixed Action can wait up to a month.
 - `npm-overrides` resolves versions from the live npm registry. A new release elsewhere can make it fail on a pull request that did not cause it. Removing the override in that pull request is still the fix.
-- The audit report names a package and an advisory, not each installed copy. If a second copy of the same package has the same advisory with the override in place, the check reports the override as unneeded although it still protects its own copy.
+- npm counts the affected copies of a package, not the copies each advisory affects. When another copy of the same package is vulnerable, the check can keep an override for longer than it is needed.
 - Nothing repairs a stale `uv.lock` automatically. Run `make lock` and commit the result.
 
 ## Validation

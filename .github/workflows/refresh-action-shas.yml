@@ -39,11 +39,12 @@ jobs:
         run: |
           MONTH="$(date -u +%Y%m)"
           export MONTH
-          found="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=all&per_page=100" \
-            --jq '[.[] | select(.head.repo.full_name == env.GITHUB_REPOSITORY)
+          found="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls?state=all&per_page=100" \
+            --jq '.[] | select(.head.repo.full_name == env.GITHUB_REPOSITORY)
               | select(.head.ref | startswith("ci/refresh-ci-pins-"))
               | select(.state == "open" or (.head.ref | startswith("ci/refresh-ci-pins-" + env.MONTH)))
-              | "#\(.number)"] | join(" ")')"
+              | "#\(.number)"')"
+          found="${found//$'\n'/ }"
           echo "found=$found" >> "$GITHUB_OUTPUT"
           if [ -n "$found" ]; then
             echo "Skipped because of $found. Run this workflow by hand to refresh anyway." \

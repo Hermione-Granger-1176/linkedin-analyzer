@@ -875,7 +875,7 @@ fix-deps: ## Refresh locks and reinstall local environments
 	$(MAKE) install
 	$(MAKE) node-install
 
-refresh-ci-pins: ## Refresh Playwright, uv, pre-commit, and GitHub Action pins
+refresh-ci-pins: ## Refresh Playwright, pre-commit, and GitHub Action pins
 	$(NPM) install --package-lock-only --save-dev @playwright/test@latest
 	$(SYSTEM_PYTHON) -m scripts.ci.refresh_ci_pins
 

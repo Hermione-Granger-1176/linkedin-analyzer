@@ -127,7 +127,7 @@ The watchdog writes a `checked` result before it reports. A failed check after `
 
 ### CI pin refresh
 
-`refresh-action-shas.yml` starts when CI starts on a Dependabot pull request on the first day of a month. A cron run at 12:00 UTC covers a month in which Dependabot opens none. An automatic run skips when a refresh pull request is open or was already opened that month. A manual run does not check. On the day a pull request was opened it rebuilds that one, and on a later day it opens another. The workflow updates full commit SHAs for GitHub Actions, the Playwright package and matching container image, the pre-commit hook version, and related repository pins.
+`refresh-action-shas.yml` starts when CI starts on a Dependabot pull request on the first day of a month. A cron run at 12:00 UTC covers a month in which Dependabot opens none. An automatic run skips when a refresh pull request is open or was already opened that month. A manual run does not check. On the day a pull request was opened it rebuilds that one, and on a later day it opens another. The workflow updates the Playwright package with its matching container image and the pre-commit hook version. It also pins any GitHub Action that a workflow still names by tag.
 
 The workflow targets the protected default branch with `commit-mode: force-pr`. `.github/actions/verified-commit` creates the commit and the pull request. The workflow uses the escalation App only for the credential check, token creation, and verified writeback. Missing escalation credentials produce a skipped summary instead of a write attempt.
 

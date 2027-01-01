@@ -1,6 +1,6 @@
 # ADR-017: Patch for the Sentry upload filter under glob 15
 
-**Date:** 2027-01-01 **Status:** Proposed **Deciders:** Aditya Kumar Darak
+**Date:** 2027-01-01 **Status:** Accepted **Deciders:** Aditya Kumar Darak
 
 ## Context
 

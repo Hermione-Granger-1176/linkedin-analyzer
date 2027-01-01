@@ -23,6 +23,6 @@ Replace that call with `Ignore.ignoredPath()`, which takes the two paths as stri
 Remove the patch when the install reports that Sentry accepts `glob` 15:
 
 1. Delete `scripts/setup/patch-sentry-glob.mjs` and `web/tests/integration/patch-sentry-glob.test.js`.
-2. Remove the `postinstall` script from `package.json` and the script path from the cache key in `.github/actions/ci-setup/action.yml`.
+2. Remove the `postinstall` script from `package.json`. Remove the script path from the cache key in `.github/actions/ci-setup/action.yml` and from `tests/tooling/ci/test_cache_contracts.py`.
 3. Run `make node-install`, `make ci-web`, and `make check-overrides`.
 4. Mark this ADR as superseded.

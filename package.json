@@ -94,7 +94,7 @@
   ],
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.1",
     "@sentry/vite-plugin": "^11.29.0",
     "@size-limit/file": "^14.3.0",
     "@sveltejs/vite-plugin-svelte": "7.4.0",

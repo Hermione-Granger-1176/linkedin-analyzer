@@ -24,7 +24,8 @@
     "ci:web": "make ci-web",
     "dead-code": "knip --config config/knip.json",
     "check:overrides": "node scripts/checks/check-overrides.mjs",
-    "lint:workflows": "node scripts/lint/lint-workflows.mjs"
+    "lint:workflows": "node scripts/lint/lint-workflows.mjs",
+    "postinstall": "node scripts/setup/patch-sentry-glob.mjs"
   },
   "keywords": [
     "linkedin",

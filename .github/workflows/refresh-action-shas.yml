@@ -49,21 +49,8 @@ jobs:
               >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Check escalation app credentials
-        if: steps.pending.outputs.found == ''
-        id: credentials
-        env:
-          ESCALATION_APP_ID: ${{ vars.ESCALATION_APP_ID }}
-          ESCALATION_APP_PRIVATE_KEY: ${{ secrets.ESCALATION_APP_PRIVATE_KEY }}
-        run: |
-          if [ -n "$ESCALATION_APP_ID" ] && [ -n "$ESCALATION_APP_PRIVATE_KEY" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Create escalation token
-        if: steps.credentials.outputs.available == 'true'
+        if: steps.pending.outputs.found == ''
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         id: app-token
         with:
@@ -71,7 +58,7 @@ jobs:
           private-key: ${{ secrets.ESCALATION_APP_PRIVATE_KEY }}
 
       - name: Checkout repository
-        if: steps.credentials.outputs.available == 'true'
+        if: steps.pending.outputs.found == ''
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
@@ -79,25 +66,25 @@ jobs:
           persist-credentials: false
 
       - name: Capture default branch HEAD SHA
-        if: steps.credentials.outputs.available == 'true'
+        if: steps.pending.outputs.found == ''
         id: head
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Node.js
-        if: steps.credentials.outputs.available == 'true'
+        if: steps.pending.outputs.found == ''
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
       - name: Update CI pins
         id: pins
-        if: steps.credentials.outputs.available == 'true'
+        if: steps.pending.outputs.found == ''
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: make refresh-ci-pins
 
       - name: Detect workflow changes
-        if: steps.credentials.outputs.available == 'true'
+        if: steps.pending.outputs.found == ''
         id: changes
         run: |
           git add .github/workflows .github/actions .pre-commit-config.yaml Makefile package.json package-lock.json pyproject.toml
@@ -108,9 +95,7 @@ jobs:
           fi
 
       - name: Commit changes with verified commit
-        if: >-
-          steps.credentials.outputs.available == 'true' &&
-          steps.changes.outputs.changed == 'true'
+        if: steps.changes.outputs.changed == 'true'
         uses: ./.github/actions/verified-commit
         with:
           github-token: ${{ steps.app-token.outputs.token }}
@@ -134,12 +119,3 @@ jobs:
             package.json
             package-lock.json
             pyproject.toml
-
-      - name: Note missing escalation credentials
-        if: steps.credentials.outputs.available == 'false'
-        run: |
-          {
-            echo "## Refresh CI Pins"
-            echo
-            echo "Skipped because ESCALATION_APP_ID and ESCALATION_APP_PRIVATE_KEY are not configured."
-          } >> "$GITHUB_STEP_SUMMARY"

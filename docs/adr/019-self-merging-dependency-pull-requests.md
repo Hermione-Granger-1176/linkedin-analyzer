@@ -12,7 +12,7 @@ Branch protection on `main` requires one approval from someone other than the la
 
 - `merge-dependency-prs.yml` merges a pull request from Dependabot or the CI pin refresh when nobody else pushed to it, no major version changes, and every check passes. Every other pull request waits for a person. The exact rules are in [CI and repository automation](../ci.md#dependency-pull-requests-that-merge-themselves).
 - A new GitHub App gives the approval and does nothing else. The primary App updates branches and merges. Each App has one job, so the name on a pull request shows what happened.
-- The keys of the three Apps that open, approve, and merge these pull requests are in two environments that only `main` can use. A workflow on any other branch cannot act as one of those Apps. The approvals App has its own environment, so the list of its uses holds only approvals.
+- The IDs and keys of the escalation, approvals, and primary Apps are in two environments that only `main` can use. A workflow on any other branch cannot act as one of those Apps. The approvals App has its own environment, so the list of its uses holds only approvals.
 - The workflow starts when other workflows finish, and GitHub takes it from `main` for those runs. It does not check out a pull request or read anything from the event.
 - The CI pin refresh waits 7 days after a Playwright or hook release, as Dependabot's scheduled updates do, and its commit message lists each version change.
 

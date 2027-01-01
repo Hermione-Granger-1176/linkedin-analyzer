@@ -77,9 +77,13 @@ def github_releases(repo: str, *, token: str, timeout: float = 15) -> list[tuple
 
 
 def npm_releases(package: str, *, timeout: float = 15) -> list[tuple[str, str]]:
-    """Return every published version of an npm package with its publication time."""
+    """Return each version of an npm package with its publication time.
+
+    npm keeps the time of a withdrawn version, which is missing from ``versions``.
+    """
     with urlopen(f"https://registry.npmjs.org/{package}", timeout=timeout) as response:
-        return list(json.load(response)["time"].items())
+        payload = json.load(response)
+    return [(version, payload["time"][version]) for version in payload["versions"]]
 
 
 def locked_playwright_version(path: Path) -> str:

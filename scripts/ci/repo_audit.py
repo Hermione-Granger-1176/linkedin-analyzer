@@ -46,11 +46,9 @@ EXPECTED_REQUIRED_CHECKS = frozenset(
     }
 )
 
-# The primary App updates and merges dependency pull requests, the escalation App opens
-# the CI pin refresh pull request, and the audit App runs this check on a schedule. The
-# audit App's key is a repository secret. The others, and the approvals App's variable,
-# are in environments, whose contents this check cannot list.
-EXPECTED_VARIABLES = frozenset({"APP_ID", "ESCALATION_APP_ID", "AUDIT_APP_ID"})
+# The audit App runs this check on a schedule. The IDs and keys of the other Apps are in
+# environments, whose contents this check cannot list.
+EXPECTED_VARIABLES = frozenset({"AUDIT_APP_ID"})
 EXPECTED_SECRETS = frozenset({"AUDIT_APP_PRIVATE_KEY"})
 # A workflow on any branch can read a repository secret.
 ENVIRONMENT_SECRETS = frozenset(

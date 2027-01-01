@@ -159,7 +159,7 @@ The watchdog writes a `checked` result before it reports. A failed check after `
 
 The refresh takes only Playwright and hook releases that are at least 7 days old, and it never moves a pin back to an older version. Its commit message lists each version change in Dependabot's wording, and [the merge rules](#dependency-pull-requests-that-merge-themselves) read those lines. A tag shows no release date, so a refresh that pins an Action lists no versions and stays open for a person.
 
-The workflow targets the protected default branch with `commit-mode: force-pr`. `.github/actions/verified-commit` creates the commit and the pull request. The workflow uses the escalation App only for the credential check, token creation, and verified writeback. Missing escalation credentials produce a skipped summary instead of a write attempt.
+The workflow targets the protected default branch with `commit-mode: force-pr`. `.github/actions/verified-commit` creates the commit and the pull request. The workflow uses the escalation App to read releases and Action tags, and to create the commit and the pull request. It fails when the ID or the key of that App is missing.
 
 Dependabot owns normal npm, Python, Dockerfile, and GitHub Action updates. The monthly refresh keeps `@playwright/test` paired with its matching container image and refreshes the exact pre-commit hook pin. It leaves the `uv` minimum version in `pyproject.toml` and TypeScript major updates to dedicated changes.
 
@@ -180,16 +180,16 @@ The scheduled audit skips when `AUDIT_APP_ID` or `AUDIT_APP_PRIVATE_KEY` is abse
 
 The repository uses four GitHub Apps with separate roles:
 
-| Role       | Variable            | Secret                       | Where the secret is               | Purpose                                                            |
-| ---------- | ------------------- | ---------------------------- | --------------------------------- | ------------------------------------------------------------------ |
-| Primary    | `APP_ID`            | `APP_PRIVATE_KEY`            | `dependency-updates` environment  | Update a dependency branch from `main`, and merge the pull request |
-| Escalation | `ESCALATION_APP_ID` | `ESCALATION_APP_PRIVATE_KEY` | `dependency-updates` environment  | Monthly CI pin refresh pull request                                |
-| Approvals  | `APPROVAL_APP_ID`   | `APPROVAL_APP_PRIVATE_KEY`   | `dependency-approval` environment | Approve a dependency pull request                                  |
-| Audit      | `AUDIT_APP_ID`      | `AUDIT_APP_PRIVATE_KEY`      | Repository                        | Read-only repository settings audit and alert issue updates        |
+| Role       | ID and key                                        | Where they are                    | Purpose                                                            |
+| ---------- | ------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------ |
+| Primary    | `APP_ID`, `APP_PRIVATE_KEY`                       | `dependency-updates` environment  | Update a dependency branch from `main`, and merge the pull request |
+| Escalation | `ESCALATION_APP_ID`, `ESCALATION_APP_PRIVATE_KEY` | `dependency-updates` environment  | Monthly CI pin refresh pull request                                |
+| Approvals  | `APPROVAL_APP_ID`, `APPROVAL_APP_PRIVATE_KEY`     | `dependency-approval` environment | Approve a dependency pull request                                  |
+| Audit      | `AUDIT_APP_ID`, `AUDIT_APP_PRIVATE_KEY`           | Repository                        | Read-only repository settings audit and alert issue updates        |
 
-`APPROVAL_APP_ID` is a variable of its environment. The other three are repository variables. Each holds the App's Client ID.
+Each ID is a variable that holds the App's Client ID. Each key is a secret.
 
-Only `main` can use the two environments, so a workflow on another branch cannot act as one of those Apps. The page of `dependency-approval` on GitHub lists every approval with a link to its run. The settings audit checks both branch limits and reports a key that is also a repository secret. It cannot see what an environment holds.
+Only `main` can use the two environments, so a workflow on another branch cannot act as one of those Apps. The page of `dependency-approval` on GitHub lists every approval with a link to its run. The settings audit checks both branch limits and reports a key that is also a repository secret. It cannot see what an environment holds. When an ID or a key is missing there, the run that needs it fails.
 
 The approvals App needs write access to contents and pull requests, because GitHub counts an approval only from an account that can write. The workflow asks for a token that can write pull requests and nothing else. The primary App needs write access to contents, pull requests, and workflows, because an update can change a workflow file.
 

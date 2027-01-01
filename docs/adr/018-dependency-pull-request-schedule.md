@@ -36,7 +36,6 @@ The next step is to let a pull request merge itself when every check passes. Thr
 - An override that a newer release of the parent package makes unnecessary stays until `package-lock.json` has that release.
 - When removing the override moves a vulnerable copy or changes its version, the check keeps the override although it may no longer be needed.
 - `container-image` builds for amd64 only. A release also builds for arm64, so a package without an arm64 wheel still fails there first.
-- The CI pin refresh takes new releases without a wait. It needs one before its pull requests can merge themselves.
 - Nothing repairs a stale `uv.lock` automatically. Run `make lock` and commit the result.
 
 ## Validation

@@ -122,8 +122,8 @@ jobs:
     assert CLIENT_ID_INPUT.search(steps[0])
 
 
-def test_github_app_token_actions_use_client_id_without_renaming_repository_variables() -> None:
-    """Use Client ID inputs while preserving every repository variable name."""
+def test_github_app_token_actions_use_client_id() -> None:
+    """Each token step takes its App's Client ID from that App's variable."""
     source = _workflow_source()
     references = [match.group("ref") for match in TOKEN_ACTION_REFERENCE.finditer(source)]
     assert len(references) == 4

@@ -792,9 +792,7 @@ def test_malformed_settings_responses_fail_closed(kwargs: object, message: str) 
 
 def test_a_missing_variable_is_reported() -> None:
     """A missing repository variable is reported by name."""
-    assert _audit(variables={"variables": []}) == [
-        "missing repository variables: APP_ID, AUDIT_APP_ID, ESCALATION_APP_ID"
-    ]
+    assert _audit(variables={"variables": []}) == ["missing repository variables: AUDIT_APP_ID"]
 
 
 def test_a_missing_secret_is_reported() -> None:
@@ -811,13 +809,6 @@ def test_a_key_that_belongs_in_an_environment_is_reported() -> None:
     ]
 
 
-def test_a_missing_escalation_credential_alone_is_reported() -> None:
-    """A missing escalation variable is reported even when APP_ID is present."""
-    assert _audit(variables={"variables": [{"name": "APP_ID"}]}) == [
-        "missing repository variables: AUDIT_APP_ID, ESCALATION_APP_ID"
-    ]
-
-
 @pytest.mark.parametrize(
     ("entry", "message"),
     [
@@ -831,7 +822,7 @@ def test_a_missing_escalation_credential_alone_is_reported() -> None:
 def test_an_unreadable_inventory_entry_is_a_failure_to_look(entry: object, message: str) -> None:
     """A malformed inventory entry raises GhError, even when the expected item is present."""
     with pytest.raises(GhError, match=message):
-        _audit(variables={"variables": [entry, {"name": "APP_ID"}]})
+        _audit(variables={"variables": [entry, {"name": "AUDIT_APP_ID"}]})
 
 
 @pytest.mark.parametrize(

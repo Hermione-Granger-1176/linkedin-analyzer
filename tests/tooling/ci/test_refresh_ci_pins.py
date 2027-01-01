@@ -77,7 +77,7 @@ def test_newest_version_skips_young_releases_and_never_goes_back(
 
 
 def test_release_lists_come_from_github_and_npm(monkeypatch: pytest.MonkeyPatch) -> None:
-    """GitHub drafts and prereleases are left out. npm lists publication times by version."""
+    """GitHub drafts and prereleases are left out, and so are versions withdrawn from npm."""
     published = "2026-12-01T00:00:00Z"
     stable = {"tag_name": "v6.0.0", "published_at": published, "draft": False, "prerelease": False}
     payloads: dict[str, object] = {
@@ -86,7 +86,10 @@ def test_release_lists_come_from_github_and_npm(monkeypatch: pytest.MonkeyPatch)
             stable | {"draft": True},
             stable | {"prerelease": True},
         ],
-        "https://registry.npmjs.org/@scope/tool": {"time": {"1.2.0": published}},
+        "https://registry.npmjs.org/@scope/tool": {
+            "versions": {"1.2.0": {}},
+            "time": {"created": published, "1.2.0": published, "1.3.0": published},
+        },
     }
 
     def fake_urlopen(request: Request | str, timeout: float) -> Response:

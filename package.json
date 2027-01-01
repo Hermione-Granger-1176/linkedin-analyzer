@@ -105,7 +105,7 @@
     "eslint": "^10.17.0",
     "eslint-import-resolver-node": "^0.4.0",
     "eslint-plugin-import-x": "^4.20.4",
-    "eslint-plugin-jsdoc": "^65.10.0",
+    "eslint-plugin-jsdoc": "^65.10.1",
     "fake-indexeddb": "^6.2.9",
     "globals": "^17.15.1",
     "jsdom": "^31.3.0",

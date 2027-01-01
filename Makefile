@@ -291,7 +291,7 @@ dead-code-js: ## Detect unused JS code, exports, and deps (knip)
 
 # ─── Test @test ───────────────────────────────────────────────────────────────────
 
-.PHONY: test test-py test-js test-js-quick test-e2e test-e2e-dev test-e2e-container test-e2e-headed test-e2e-ui test-browser-xlsx gen-parity-corpus
+.PHONY: test test-py test-js test-js-quick test-e2e test-e2e-dev test-e2e-container test-e2e-headed test-e2e-ui test-browser-xlsx container-smoke gen-parity-corpus
 
 test: test-py test-js ## Run non-browser Python and JS tests
 
@@ -327,6 +327,14 @@ test-browser-xlsx: ## Download the real browser xlsx (chromium) and validate it 
 	BROWSER_XLSX_OUT="$$out_dir/Comments.xlsx" $(PLAYWRIGHT_LOCAL_RUN) $(NPM) run test:e2e -- --project=chromium web/e2e/browser-xlsx.e2e.spec.js; \
 	$(VENV_PYTHON) scripts/checks/validate_browser_xlsx.py --workbook "$$out_dir/Comments.xlsx" --expected web/e2e/fixtures/BrowserXlsx.expected.json
 
+# The image entry point is the CLI. It imports pandas at startup, and the export
+# run also loads the Excel writer on the image's own Python version.
+container-smoke: ## Build the release container image and clean one export with it
+	$(DOCKER) build --tag linkedin-analyzer:smoke .
+	$(DOCKER) run --rm linkedin-analyzer:smoke --version
+	$(DOCKER) run --rm --volume "$(CURDIR)/tests/fixtures:/fixtures:ro" linkedin-analyzer:smoke \
+		shares --input /fixtures/shares-parity.csv --output /tmp/Shares.xlsx
+
 gen-parity-corpus: ## Regenerate the synthetic cross-runtime parity corpus fixtures
 	$(NODE) scripts/fixtures/gen-parity-corpus.mjs
 
@@ -337,13 +345,13 @@ gen-parity-corpus: ## Regenerate the synthetic cross-runtime parity corpus fixtu
 ci: ci-python lint-workflows ci-web ## Full local CI gate
 
 ci-fast: ## Run the non-browser CI checks in parallel (excludes web-build-size)
-	$(VENV_PYTHON) scripts/ci/run_parallel_checks.py editorconfig-check lint-doc-commands lint-make-targets lint-py lint-yaml format-py-check align-tables-check typecheck-py dead-code-py test-py lint-workflows lint-js lint-css format-js-check typecheck-web dead-code-js test-js
+	$(VENV_PYTHON) scripts/ci/run_parallel_checks.py lock-check editorconfig-check lint-doc-commands lint-make-targets lint-py lint-yaml format-py-check align-tables-check typecheck-py dead-code-py test-py lint-workflows lint-js lint-css format-js-check typecheck-web dead-code-js test-js
 
 check: ci test-e2e ## Full gate including browser tests
 
 fix: fmt ci ## Auto-fix formatting, then run the full local CI gate
 
-ci-python: editorconfig-check lint-doc-commands lint-make-targets lint-py lint-yaml format-py-check align-tables-check typecheck-py dead-code-py test-py ## Python CI gate
+ci-python: lock-check editorconfig-check lint-doc-commands lint-make-targets lint-py lint-yaml format-py-check align-tables-check typecheck-py dead-code-py test-py ## Python CI gate
 
 ci-web: format-js-check lint-js lint-css typecheck-web dead-code-js test-js web-build-size ## Web CI gate
 
@@ -355,7 +363,7 @@ ci-platform-checks: ## Run quick and heavy non-browser CI gates in order
 # checked in this gate.
 ci-quick-gates: ## Run fast formatting, lint, and type checks in parallel
 	$(VENV_PYTHON) scripts/ci/run_parallel_checks.py --timeout 1200 \
-		editorconfig-check lint-doc-commands lint-make-targets \
+		lock-check editorconfig-check lint-doc-commands lint-make-targets \
 		lint-py lint-yaml format-py-check align-tables-check typecheck-py \
 		lint-workflows lint-js lint-css format-js-check typecheck-web
 
@@ -717,12 +725,12 @@ ci-workflows: ## List every workflow with its enabled state (make ci-workflows [
 	gh api "repos/$(if $(repo),$(repo),{owner}/{repo})/actions/workflows" \
 		--jq '.workflows[] | "\(.state)\t\(.name)\t\(.path)"'
 
-ci-workflow-disable: ## Stop a workflow from triggering (make ci-workflow-disable workflow=refresh-python-locks.yml)
-	@test -n "$(workflow)" || (printf 'Usage: make ci-workflow-disable workflow=refresh-python-locks.yml\n' >&2; exit 1)
+ci-workflow-disable: ## Stop a workflow from triggering (make ci-workflow-disable workflow=refresh-action-shas.yml)
+	@test -n "$(workflow)" || (printf 'Usage: make ci-workflow-disable workflow=refresh-action-shas.yml\n' >&2; exit 1)
 	gh workflow disable "$(workflow)"
 
-ci-workflow-enable: ## Let a disabled workflow trigger again (make ci-workflow-enable workflow=refresh-python-locks.yml)
-	@test -n "$(workflow)" || (printf 'Usage: make ci-workflow-enable workflow=refresh-python-locks.yml\n' >&2; exit 1)
+ci-workflow-enable: ## Let a disabled workflow trigger again (make ci-workflow-enable workflow=refresh-action-shas.yml)
+	@test -n "$(workflow)" || (printf 'Usage: make ci-workflow-enable workflow=refresh-action-shas.yml\n' >&2; exit 1)
 	gh workflow enable "$(workflow)"
 
 ci-caches: ## List Actions caches, largest first (make ci-caches [limit=N] [key=prefix])
@@ -846,10 +854,13 @@ security-code-alerts: ## List open GitHub code scanning alerts
 
 # ─── Dependencies @deps ───────────────────────────────────────────────────────────
 
-.PHONY: lock lock-node lock-node-update fix-deps refresh-ci-pins
+.PHONY: lock lock-check lock-node lock-node-update fix-deps refresh-ci-pins
 
 lock: ## Refresh uv.lock after Python dependency changes
 	$(UV) lock
+
+lock-check: ## Check uv.lock matches pyproject.toml without changing it
+	$(UV) lock --check
 
 lock-node: ## Refresh package-lock.json after Node dependency changes
 	$(NPM) install --package-lock-only
@@ -864,7 +875,7 @@ fix-deps: ## Refresh locks and reinstall local environments
 	$(MAKE) install
 	$(MAKE) node-install
 
-refresh-ci-pins: ## Refresh Playwright, uv, pre-commit, and GitHub Action pins
+refresh-ci-pins: ## Refresh Playwright, pre-commit, and GitHub Action pins
 	$(NPM) install --package-lock-only --save-dev @playwright/test@latest
 	$(SYSTEM_PYTHON) -m scripts.ci.refresh_ci_pins
 

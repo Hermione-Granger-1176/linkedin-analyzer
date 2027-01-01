@@ -1,5 +1,13 @@
 version: 2
 
+# Every scheduled update opens at 09:00 India time. Schedule and grouping: docs/ci.md.
+multi-ecosystem-groups:
+  tooling:
+    schedule:
+      interval: monthly
+      time: "09:00"
+      timezone: Asia/Kolkata
+
 updates:
   - package-ecosystem: npm
     target-branch: main
@@ -7,6 +15,10 @@ updates:
     schedule:
       interval: weekly
       day: monday
+      time: "09:00"
+      timezone: Asia/Kolkata
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 1
     ignore:
       - dependency-name: "@playwright/test"
@@ -22,6 +34,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+      time: "09:00"
+      timezone: Asia/Kolkata
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 1
     ignore:
       - dependency-name: "@playwright/test"
@@ -43,50 +59,38 @@ updates:
     directory: /
     schedule:
       interval: monthly
+      time: "09:00"
+      timezone: Asia/Kolkata
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 1
     groups:
       all-dependencies:
         patterns:
           - "*"
 
-  - package-ecosystem: pip
-    directory: /constraints/container-build
-    schedule:
-      interval: monthly
-    open-pull-requests-limit: 1
-    groups:
-      container-build-tools:
-        patterns:
-          - "*"
-
   - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 1
-    groups:
-      all-actions:
-        patterns:
-          - "*"
-
-  - package-ecosystem: github-actions
-    directory: /.github/actions/ci-setup
-    schedule:
-      interval: weekly
-      day: monday
-    open-pull-requests-limit: 1
-    groups:
-      ci-setup-actions:
-        patterns:
-          - "*"
+    directories:
+      - /
+      - /.github/actions/ci-setup
+    cooldown:
+      default-days: 7
+    patterns:
+      - "*"
+    multi-ecosystem-group: tooling
 
   - package-ecosystem: docker
     directory: /
-    schedule:
-      interval: monthly
-    open-pull-requests-limit: 1
-    groups:
-      all-docker:
-        patterns:
-          - "*"
+    cooldown:
+      default-days: 7
+    patterns:
+      - "*"
+    multi-ecosystem-group: tooling
+
+  - package-ecosystem: pip
+    directory: /constraints/container-build
+    cooldown:
+      default-days: 7
+    patterns:
+      - "*"
+    multi-ecosystem-group: tooling

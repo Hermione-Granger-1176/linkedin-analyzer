@@ -176,8 +176,7 @@ def _parse_npm_audit(payload: dict[str, object]) -> tuple[NpmVulnerabilityFindin
         if not isinstance(package_value, str) or not package_value.strip():
             raise ValueError(f"npm audit vulnerability has an invalid package name: {name}")
         package = package_value.strip()
-        node_paths = node.get("nodes")
-        nodes = tuple(map(str, node_paths)) if isinstance(node_paths, list) else ()
+        nodes = tuple(node.get("nodes", ()))
         for entry in via:
             finding = _parse_advisory(
                 entry, package=package, fix_available=fix_available, nodes=nodes

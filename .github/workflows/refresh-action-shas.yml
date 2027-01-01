@@ -36,7 +36,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           count="$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&per_page=100" \
-            --jq '[.[] | select(.head.ref | startswith("ci/refresh-ci-pins-"))] | length')"
+            --jq '[.[] | select(.head.repo.full_name == env.GITHUB_REPOSITORY)
+              | select(.head.ref | startswith("ci/refresh-ci-pins-"))] | length')"
           echo "count=$count" >> "$GITHUB_OUTPUT"
 
       - name: Check escalation app credentials

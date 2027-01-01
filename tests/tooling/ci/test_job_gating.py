@@ -173,7 +173,7 @@ def test_the_documented_table_lists_exactly_the_rules_that_exist() -> None:
     assert _documented_path_rules() == {rule.pattern: rule.areas for rule in PATH_RULES}
 
 
-def test_classify_path_treats_shared_fixtures_as_both_areas() -> None:
+def test_classify_path_treats_shared_fixtures_as_both_runtimes() -> None:
     """Shared fixtures under tests/fixtures belong to both runtimes.
 
     `web/tests/integration/parity.test.js` reads them.
@@ -200,9 +200,7 @@ def test_classify_path_fails_open_for_an_unrecognized_path() -> None:
 
 def test_classify_paths_unions_every_changed_path() -> None:
     """Combine the areas of a mixed change rather than taking only the first."""
-    assert classify_paths(["README.md", "src/linkedin_analyzer/cleaner.py"]) == classify_path(
-        "src/linkedin_analyzer/cleaner.py"
-    )
+    assert classify_paths(["README.md", "src/cli.py"]) == PYTHON_ONLY | CONTAINER_ONLY
     assert classify_paths(["uv.lock", "web/src/app/main.js"]) == BOTH_RUNTIMES
 
 

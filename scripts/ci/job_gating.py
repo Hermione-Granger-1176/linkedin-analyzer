@@ -80,8 +80,7 @@ class PathRule:
 # carries no meaning. For example, `.github/SECURITY.md` matches both the
 # `.github/` rule and the `*.md` rule, and is treated as infrastructure.
 PATH_RULES: tuple[PathRule, ...] = (
-    # The published package and the suites that exercise it. The container image
-    # installs the package from `src/` and `pyproject.toml`.
+    # The published package and the suites that exercise it.
     PathRule("src/", PYTHON_ONLY | CONTAINER_ONLY),
     PathRule("tests/package/", PYTHON_ONLY),
     PathRule("tests/integration/", PYTHON_ONLY),
@@ -90,8 +89,7 @@ PATH_RULES: tuple[PathRule, ...] = (
     PathRule("pyproject.toml", PYTHON_ONLY | CONTAINER_ONLY),
     PathRule("uv.lock", PYTHON_ONLY),
     # The web app, its Vercel functions, and the shared JavaScript tool
-    # configuration that decides what gets linted, typed, and bundled. The npm
-    # manifests and the audit policy also decide whether an override is needed.
+    # configuration that decides what gets linted, typed, and bundled.
     PathRule("web/", WEB_ONLY),
     PathRule("api/", WEB_ONLY),
     PathRule("config/", WEB_ONLY),
@@ -102,8 +100,7 @@ PATH_RULES: tuple[PathRule, ...] = (
     # Shared infrastructure. Anything here can change how either runtime is
     # built, linted, or tested, so it runs both matrices. `tests/fixtures/`
     # holds the cross-runtime parity corpus that both `tests/integration/` and
-    # `web/tests/integration/parity.test.js` read. `make container-smoke` also
-    # cleans `shares-parity.csv`.
+    # `web/tests/integration/parity.test.js` read.
     PathRule("Makefile", ALL_AREAS),
     PathRule(".github/", BOTH_RUNTIMES),
     PathRule(".github/workflows/ci.yml", ALL_AREAS),
@@ -251,10 +248,9 @@ def active_areas(env: Mapping[str, str]) -> frozenset[str]:
 
 
 def result_problems(env: Mapping[str, str]) -> list[str]:
-    """Return one message per undetected area and per job result the areas did not ask for.
+    """Return one message per invalid area flag and per unexpected job result.
 
-    An area without a ``true`` or ``false`` flag is a broken output in the workflow.
-    Its jobs would skip, and the skip would look correct.
+    When the detection job succeeded, every area flag must be ``true`` or ``false``.
     """
     active = active_areas(env)
     problems = [

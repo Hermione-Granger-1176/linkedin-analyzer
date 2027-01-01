@@ -255,7 +255,6 @@ jobs:
       - name: Check page speed budget
         run: make bench-browser-container size_mb=20 runs=3 budget_s=3.5
 
-  # Fails when an npm override is no longer needed, so the change that made it unnecessary also removes it.
   npm-overrides:
     name: npm overrides
     needs: [changes, quick-gates]
@@ -268,8 +267,6 @@ jobs:
         with:
           fetch-depth: 1
 
-      # The check resolves its own dependency trees and needs no installed packages.
-      # dependency-audit.yml runs the same check on the same Node.js version.
       - name: CI setup
         uses: ./.github/actions/ci-setup
         with:
@@ -280,7 +277,6 @@ jobs:
       - name: Check that npm overrides are still needed
         run: make check-overrides
 
-  # Builds the release image and cleans one export with it. Publishing stays in publish.yml.
   container-image:
     name: Container image
     needs: [changes, quick-gates]

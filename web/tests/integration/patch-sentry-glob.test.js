@@ -61,10 +61,23 @@ describe("patch-sentry-glob", () => {
         expect(result.stderr).toContain("1.2.3 changed the patched code");
     });
 
-    it.each(["^15.0.0", "^14.0.6 || ^15.0.0", ">=15"])("fails when Sentry accepts glob %s", (range) => {
-        const result = runPatch(ORIGINAL_CALL, range);
+    it.each(["^15.0.0", "^14.0.6 || ^15.0.0", ">=14.0.6"])(
+        "fails when Sentry declares glob %s",
+        (range) => {
+            const result = runPatch(ORIGINAL_CALL, range);
 
-        expect(result.status).toBe(1);
-        expect(result.stderr).toContain("accepts glob 15, so remove the patch");
+            expect(result.status).toBe(1);
+            expect(result.stderr).toContain(`1.2.3 now declares glob "${range}"`);
+            expect(result.stderr).toContain("Remove the patch if that range accepts glob 15");
+        },
+    );
+
+    it("skips lockfile-only installs, which have no installed package", () => {
+        const result = spawnSync(process.execPath, [SCRIPT, join(packageDir, "missing")], {
+            encoding: "utf8",
+            env: { ...process.env, npm_config_package_lock_only: "true" },
+        });
+
+        expect(result.status).toBe(0);
     });
 });

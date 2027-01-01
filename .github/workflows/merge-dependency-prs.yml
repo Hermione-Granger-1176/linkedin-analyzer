@@ -93,12 +93,12 @@ jobs:
           ref: main
           persist-credentials: false
 
-      - name: Create primary token
+      - name: Create escalation token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         id: app-token
         with:
-          client-id: ${{ vars.APP_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          client-id: ${{ vars.ESCALATION_APP_ID }}
+          private-key: ${{ secrets.ESCALATION_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
           permission-workflows: write

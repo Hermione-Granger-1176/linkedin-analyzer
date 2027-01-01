@@ -19,7 +19,7 @@ TOKEN_ACTION_REFERENCE = re.compile(
 TOKEN_ACTION_SHA = re.compile(r"^[0-9a-f]{40}$")
 LIST_ITEM = re.compile(r"^(?P<indent>[ \t]*)-\s+")
 CLIENT_ID_INPUT = re.compile(
-    r"^\s+client-id:\s+\$\{\{\s*vars\.(?:APP_ID|ESCALATION_APP_ID|AUDIT_APP_ID|APPROVAL_APP_ID)\s*\}\}\s*$",
+    r"^\s+client-id:\s+\$\{\{\s*vars\.(?:ESCALATION_APP_ID|AUDIT_APP_ID|APPROVAL_APP_ID)\s*\}\}\s*$",
     re.MULTILINE,
 )
 
@@ -112,7 +112,7 @@ jobs:
     steps:
       - uses: actions/create-github-app-token@0123456789abcdef0123456789abcdef01234567
         with:
-          client-id: ${{ vars.APP_ID }}
+          client-id: ${{ vars.AUDIT_APP_ID }}
       - name: Next step
         run: echo done
 """
@@ -134,7 +134,7 @@ def test_github_app_token_actions_use_client_id() -> None:
     for step in steps:
         assert CLIENT_ID_INPUT.search(step)
 
-    for variable in ("APP_ID", "ESCALATION_APP_ID", "AUDIT_APP_ID", "APPROVAL_APP_ID"):
+    for variable in ("ESCALATION_APP_ID", "AUDIT_APP_ID", "APPROVAL_APP_ID"):
         assert f"vars.{variable}" in source
 
 
@@ -370,6 +370,9 @@ def test_the_pin_refresh_reads_its_key_on_main_and_names_its_version_changes() -
     assert steps["Create escalation token"]["with"] == {
         "client-id": "${{ vars.ESCALATION_APP_ID }}",
         "private-key": "${{ secrets.ESCALATION_APP_PRIVATE_KEY }}",
+        "permission-contents": "write",
+        "permission-pull-requests": "write",
+        "permission-workflows": "write",
     }
     assert steps["Update CI pins"]["id"] == "pins"
     assert steps["Update CI pins"]["if"] == "steps.pending.outputs.found == ''"
@@ -415,8 +418,8 @@ def test_each_app_in_the_dependency_merge_has_one_role() -> None:
             "permission-pull-requests": "write",
         },
         "merge": {
-            "client-id": "${{ vars.APP_ID }}",
-            "private-key": "${{ secrets.APP_PRIVATE_KEY }}",
+            "client-id": "${{ vars.ESCALATION_APP_ID }}",
+            "private-key": "${{ secrets.ESCALATION_APP_PRIVATE_KEY }}",
             "permission-contents": "write",
             "permission-pull-requests": "write",
             "permission-workflows": "write",

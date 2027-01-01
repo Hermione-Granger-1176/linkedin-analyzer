@@ -14,8 +14,8 @@ from scripts.gh.pr_commands import CheckRow
 REPO = "o/r"
 SHA = "a" * 40
 DEPENDABOT = "dependabot[bot]"
-PIN_REFRESH = "harryp1176[bot]"
-PRIMARY_APP = "hermione1176[bot]"
+ESCALATION_APP = "harryp1176[bot]"
+OTHER_APP = "another-app[bot]"
 ONE_UPDATE = """\
 build(deps-dev): bump eslint from 10.1.0 to 10.2.0
 
@@ -178,12 +178,12 @@ def test_a_passing_pull_request_merges(github: FakeGitHub) -> None:
     """The opener and the App that updates branches are the only ones who may push."""
     assert merge.judge(REPO, _pull()).action == "merge"
 
-    github.pushes = [_push(PRIMARY_APP), _push(DEPENDABOT, "b" * 40)]
+    github.pushes = [_push(ESCALATION_APP), _push(DEPENDABOT, "b" * 40)]
     github.mergeable = None
     assert merge.judge(REPO, _pull()).action == "merge"
 
-    github.pushes = [_push(PIN_REFRESH)]
-    assert merge.judge(REPO, _pull(opener=PIN_REFRESH)).action == "merge"
+    github.pushes = [_push(ESCALATION_APP)]
+    assert merge.judge(REPO, _pull(opener=ESCALATION_APP)).action == "merge"
 
 
 def test_a_reused_branch_name_does_not_inherit_old_pushes(github: FakeGitHub) -> None:
@@ -204,7 +204,7 @@ def test_a_reused_branch_name_does_not_inherit_old_pushes(github: FakeGitHub) ->
             [_push(DEPENDABOT), _push("owner", "b" * 40, "force_push")],
             "pushed to by owner",
         ),
-        ([_push(PIN_REFRESH)], f"pushed to by {PIN_REFRESH}"),
+        ([_push(OTHER_APP)], f"pushed to by {OTHER_APP}"),
         ([_push(None)], "pushed to by a deleted account"),
         ([_push(DEPENDABOT, "b" * 40)], "does not show who pushed the head commit"),
         ([], "does not show who pushed the head commit"),
@@ -325,10 +325,11 @@ def test_main_chooses_a_merge_before_an_update(
         ("owner", "claude/session-branch", ["owner"]),
         ("Copilot", "copilot/session-branch", ["Copilot"]),
         ("owner", "dependabot/npm_and_yarn/minor-patch-1", [DEPENDABOT]),
-        ("owner", "ci/refresh-ci-pins-20270101", [PIN_REFRESH]),
-        (PRIMARY_APP, "dependabot/npm_and_yarn/minor-patch-1", [PRIMARY_APP]),
+        ("owner", "ci/refresh-ci-pins-20270101", [ESCALATION_APP]),
+        (OTHER_APP, "dependabot/npm_and_yarn/minor-patch-1", [OTHER_APP]),
         (DEPENDABOT, "dependabot/npm_and_yarn/minor-patch-1", [DEPENDABOT, "owner"]),
-        (PIN_REFRESH, "ci/refresh-ci-pins-20270101", ["owner", PIN_REFRESH]),
+        (ESCALATION_APP, "ci/refresh-ci-pins-20270101", ["owner", ESCALATION_APP]),
+        (ESCALATION_APP, "ci/refresh-ci-pins-20270101", [DEPENDABOT, ESCALATION_APP]),
     ],
 )
 def test_only_an_untouched_bot_pull_request_can_be_approved(
@@ -341,7 +342,7 @@ def test_only_an_untouched_bot_pull_request_can_be_approved(
     pushers: list[str],
 ) -> None:
     """Every check passes on these, and still no job that approves or merges starts."""
-    assert frozenset({DEPENDABOT, PIN_REFRESH}) == merge.OPENERS
+    assert frozenset({DEPENDABOT, ESCALATION_APP}) == merge.OPENERS
     output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     pull = _pull(opener=opener)

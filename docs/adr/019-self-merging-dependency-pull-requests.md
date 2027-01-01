@@ -11,8 +11,8 @@ Branch protection on `main` requires one approval from someone other than the la
 ## Decision
 
 - `merge-dependency-prs.yml` merges a pull request from Dependabot or the CI pin refresh when nobody else pushed to it, no major version changes, and every check passes. Every other pull request waits for a person. The exact rules are in [CI and repository automation](../ci.md#dependency-pull-requests-that-merge-themselves).
-- The approvals App only approves. The primary App updates branches and merges. The name on a pull request shows which of them acted.
-- The IDs and keys of the escalation, approvals, and primary Apps are in two environments that only `main` can use. A workflow on any other branch of this repository cannot act as one of those Apps. The approvals App has its own environment, so the list of its uses holds only approvals.
+- The approvals App only approves. The escalation App opens the CI pin refresh, updates branches, and merges. GitHub accepts no approval from the App that opened the pull request or pushed last, so the two roles need two Apps. The name on a pull request shows which of them acted.
+- The IDs and keys of the escalation App and the approvals App are in two environments that only `main` can use. A workflow on any other branch of this repository cannot act as either App. The approvals App has its own environment, so the list of its uses holds only approvals.
 - The workflow starts when other workflows finish, and GitHub takes it from `main` for those runs. It does not check out a pull request or read anything from the event.
 - The job that merges judges the pull request again first, because a check can fail or restart after the approval.
 - A failed run opens an alert issue, because GitHub notifies only the account that started a run, and here that is often a bot.
@@ -33,8 +33,8 @@ Branch protection on `main` requires one approval from someone other than the la
 - One failed update holds back the whole group it is in.
 - A failed pull request gets every later commit of `main`, so it can pass and merge without a change of its own when the cause was on `main`.
 - Updates of 0.x packages merge themselves, although such a release may break compatibility.
-- Whoever can use the key of the escalation App or the primary App can get a pull request merged without review. If another repository stores the same key, a workflow on any of its branches can do this too.
-- The account names of the two Apps are in `scripts/ci/dependency_merge.py`. Renaming an App stops self-merging until that file changes.
+- Whoever can use the key of the escalation App can get a pull request merged without review. If another repository stores the same key, a workflow on any of its branches can do this too.
+- The account name of the escalation App is in `scripts/ci/dependency_merge.py`. Renaming the App stops self-merging until that file changes.
 
 ## Validation
 
@@ -43,16 +43,16 @@ The rules ran against the 373 pull requests up to #387, with GitHub's own record
 | Pull requests                                                                 | Number | Result                         |
 | ----------------------------------------------------------------------------- | ------ | ------------------------------ |
 | Opened by a person or a coding session                                        | 198    | Never judged                   |
-| Opened by a bot, every check passed                                           | 96     | Merge                          |
-| Opened by a bot, holds a major or names no versions                           | 37     | Stay open                      |
+| Opened by a bot, every check passed                                           | 95     | Merge                          |
+| Opened by a bot, holds a major or names no versions                           | 36     | Stay open                      |
 | Opened by a bot, a check failed                                               | 7      | Stay open                      |
-| Opened by a bot, someone else pushed or the record of pushes does not say who | 4      | Stay open                      |
+| Opened by a bot, someone else pushed or the record of pushes does not say who | 6      | Stay open                      |
 | Opened by a bot before today's required checks existed                        | 30     | Wait, because they are missing |
 | Opened by a bot, no commits left to judge                                     | 1      | Not replayed                   |
 
 The replay could not confirm four things:
 
 - GitHub counts the App's approval. If it does not, the merge fails, an alert issue opens, and the pull request stays open.
-- The primary App may update and merge a branch that changes a workflow file.
+- The escalation App may update and merge a branch that changes a workflow file.
 - A CI pin refresh merges. The six in the history name no versions in their commit messages.
 - Dependabot names both versions in a pull request that mixes Actions and Docker updates. If it does not, the pull request stays open as a possible major.

@@ -2,7 +2,8 @@
 """Refresh external CI tool and runtime pins that Dependabot cannot couple.
 
 Takes no Playwright or pre-commit-hooks release that is younger than ``COOLDOWN``, and
-never moves either one back.
+never moves either one back. The wait does not cover a later rebuild of the Playwright
+image under the same tag.
 """
 
 from __future__ import annotations
@@ -33,7 +34,7 @@ COOLDOWN = timedelta(days=7)
 
 PLAYWRIGHT_IMAGE_PATTERN = re.compile(
     r"(?m)^PLAYWRIGHT_CI_IMAGE := "
-    r"mcr\.microsoft\.com/playwright:v[^-\s]+-noble@sha256:[0-9a-f]{64}$"
+    r"mcr\.microsoft\.com/playwright:v[^-\s]+-noble@sha256:([0-9a-f]{7})[0-9a-f]{57}$"
 )
 PRE_COMMIT_HOOKS_PATTERN = re.compile(
     r"(?m)(^\s*-\s+repo:\s+https://github\.com/pre-commit/pre-commit-hooks\s*$"
@@ -77,13 +78,17 @@ def github_releases(repo: str, *, token: str, timeout: float = 15) -> list[tuple
 
 
 def npm_releases(package: str, *, timeout: float = 15) -> list[tuple[str, str]]:
-    """Return each version of an npm package with its publication time.
+    """Return each version of an npm package that is not deprecated, with its publication time.
 
     npm keeps the time of a withdrawn version, which is missing from ``versions``.
     """
     with urlopen(f"https://registry.npmjs.org/{package}", timeout=timeout) as response:
         payload = json.load(response)
-    return [(version, payload["time"][version]) for version in payload["versions"]]
+    return [
+        (version, payload["time"][version])
+        for version, manifest in payload["versions"].items()
+        if not manifest.get("deprecated")
+    ]
 
 
 def locked_playwright_version(path: Path) -> str:
@@ -158,12 +163,17 @@ def refresh_project_pins(
 
 
 def installed_versions() -> dict[str, str]:
-    """Return the version of each dependency that this script updates."""
+    """Return the version of each dependency that this script updates.
+
+    An image has the start of its digest, in backquotes as Dependabot writes one.
+    """
     hooks = PRE_COMMIT_HOOKS_PATTERN.search(PRE_COMMIT_PATH.read_text(encoding="utf-8"))
-    if hooks is None:
-        raise ValueError(f"{PRE_COMMIT_PATH} has no pre-commit-hooks revision")
+    image = PLAYWRIGHT_IMAGE_PATTERN.search(MAKEFILE_PATH.read_text(encoding="utf-8"))
+    if hooks is None or image is None:
+        raise ValueError("No pre-commit-hooks revision or no Playwright CI image to refresh")
     return {
         "@playwright/test": locked_playwright_version(PACKAGE_LOCK_PATH),
+        "playwright-image": f"`{image.group(1)}`",
         "pre-commit-hooks": hooks.group(2).removeprefix("v"),
     }
 

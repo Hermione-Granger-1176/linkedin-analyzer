@@ -16,8 +16,8 @@ from scripts.gh import gh_runner
 from scripts.gh.gh_runner import GhError
 
 ALERT_BODY_LEADS = {
-    "open": "Scheduled checks behind this alert are failing.",
-    "close": "Scheduled checks behind this alert are passing again.",
+    "open": "The checks behind this alert are failing.",
+    "close": "The checks behind this alert are passing again.",
     "setup-failure": (
         "The scheduled workflow failed before its checks could report a status, "
         "so this is likely a setup or infrastructure failure rather than a check "

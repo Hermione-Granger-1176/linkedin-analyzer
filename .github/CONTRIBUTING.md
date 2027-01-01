@@ -67,7 +67,7 @@ Use the Make wrappers for GitHub work. Put pull request bodies on standard input
 TITLE='Describe the change' make pr-create < pull-request.md
 ```
 
-The maintainer decides when to commit, push, open, or merge a pull request. [Some dependency pull requests merge themselves](../docs/ci.md#dependency-pull-requests-that-merge-themselves). Follow the repository commit format in [the style guide](../docs/style-guide.md).
+The maintainer decides when to commit, push, open, or merge a pull request, except for [dependency pull requests that merge themselves](../docs/ci.md#dependency-pull-requests-that-merge-themselves). Follow the repository commit format in [the style guide](../docs/style-guide.md).
 
 ## Protect private data
 

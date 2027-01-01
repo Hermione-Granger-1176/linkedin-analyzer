@@ -13,9 +13,9 @@ from scripts.gh.pr_commands import CheckRow
 
 REPO = "o/r"
 SHA = "a" * 40
-DEPENDABOT = merge.DEPENDABOT
-PIN_REFRESH = merge.ESCALATION_APP
-PRIMARY_APP = merge.PRIMARY_APP
+DEPENDABOT = "dependabot[bot]"
+PIN_REFRESH = "harryp1176[bot]"
+PRIMARY_APP = "hermione1176[bot]"
 ONE_UPDATE = """\
 build(deps-dev): bump eslint from 10.1.0 to 10.2.0
 
@@ -34,8 +34,8 @@ GREEN = dict.fromkeys(EXPECTED_REQUIRED_CHECKS, "pass")
 
 def _group(*changes: str) -> str:
     """Return a grouped Dependabot commit message with one entry for each change."""
-    updates = "\n".join(f"Updates `package` {change}" for change in changes)
-    entries = "- dependency-name: package\n" * len(changes)
+    updates = "\n".join(f"Updates `package-{i}` {change}" for i, change in enumerate(changes))
+    entries = "".join(f'- dependency-name: "package-{i}"\n' for i in range(len(changes)))
     return f"Bumps the tooling group with some updates.\n\n{updates}\n\n---\n{entries}...\n"
 
 
@@ -45,11 +45,17 @@ def _group(*changes: str) -> str:
         (ONE_UPDATE, True),
         (ONE_UPDATE.replace("10.1.0", "9.1.0"), False),
         (_group("from 1.1.0 to 1.2.0", "from 0.17.6 to 0.18.0"), True),
-        (_group("from 1.1.0 to 1.2.0", "from v6 to v7"), False),
+        (_group("from 1.1.0 to 1.2.0", "from 6.1.0 to 7.0.0"), False),
         (_group("from 3.14-slim to 3.15-slim", "from `08a4c22` to `0f67aa5`"), True),
         (_group("from `08a4c22` to 4.0.0"), False),
         ("Updates `actions/checkout` from `08a4c22` to `0f67aa5`", False),
         (_group("from 1.1.0 to 1.2.0") + "- dependency-name: unexplained\n", False),
+        (
+            _group("from 1.1.0 to 1.2.0")
+            + "Updates `package-0` from 1.1.0 to 1.2.0\n- dependency-name: unexplained\n",
+            False,
+        ),
+        (_group("from 1.1.0 to 1.2.0") + '- dependency-name: "package-0"\n', False),
         ("Updates `@playwright/test` from 1.65.2 to 1.66.1", True),
         ("Updates `pre-commit-hooks` from 6.0.0 to 7.0.0", False),
         ("Refresh CI pins", False),
@@ -83,7 +89,7 @@ def test_every_check_counts_even_when_github_does_not_require_it(
     assert reason in verdict.reason
 
 
-def _push(actor: str | None, after: str = SHA, kind: str = "push") -> dict[str, Any]:
+def _push(actor: str | None, after: str = SHA, kind: str = "branch_creation") -> dict[str, Any]:
     """Return one entry of a branch's activity log."""
     return {"activity_type": kind, "actor": actor and {"login": actor}, "after": after}
 
@@ -105,8 +111,9 @@ class FakeGitHub:
         self.pulls = pulls or (_pull(),)
         self.reviews: list[dict[str, Any]] = []
         self.pushes = [_push(DEPENDABOT)]
-        self.message = ONE_UPDATE
+        self.messages = [ONE_UPDATE]
         self.mergeable: bool | None = True
+        self.mergeable_state = "blocked"
         self.behind = 0
         self.runs = [self.run(name) for name in sorted(EXPECTED_REQUIRED_CHECKS)]
         self.statuses = [{"context": "Vercel", "state": "success"}]
@@ -133,8 +140,8 @@ class FakeGitHub:
             return self.pushes
         if endpoint == f"repos/{REPO}/compare/main...{SHA}":
             return {"behind_by": self.behind}
-        assert endpoint.startswith(f"repos/{REPO}/pulls/")
-        return {"mergeable": self.mergeable}
+        assert endpoint == f"repos/{REPO}/pulls/{self.pulls[0]['number']}"
+        return {"mergeable": self.mergeable, "mergeable_state": self.mergeable_state}
 
     def rest_pages(
         self,
@@ -142,15 +149,16 @@ class FakeGitHub:
         *,
         items_key: str | None = None,
         fields: dict[str, object] | None = None,
-        **_: object,
+        **options: object,
     ) -> list[dict[str, Any]]:
-        """Answer an endpoint that returns a list."""
+        """Answer an endpoint that returns a list, which the caller must read in full."""
+        assert "limit" not in options
         if endpoint == f"repos/{REPO}/pulls":
             assert fields == {"state": "open", "base": "main"}
             return list(self.pulls)
-        if endpoint.endswith("/commits"):
-            return [{"commit": {"message": self.message}}]
-        if endpoint.endswith("/reviews"):
+        if endpoint == f"repos/{REPO}/pulls/{self.pulls[0]['number']}/commits":
+            return [{"commit": {"message": message}} for message in self.messages]
+        if endpoint == f"repos/{REPO}/pulls/{self.pulls[0]['number']}/reviews":
             return self.reviews
         assert endpoint.startswith(f"repos/{REPO}/commits/{SHA}/")
         return {"check_runs": self.runs, "statuses": self.statuses}[str(items_key)]
@@ -174,8 +182,17 @@ def test_a_passing_pull_request_merges(github: FakeGitHub) -> None:
     github.mergeable = None
     assert merge.judge(REPO, _pull()).action == "merge"
 
-    github.pushes = [_push("owner", kind="branch_deletion"), _push(PIN_REFRESH)]
+    github.pushes = [_push(PIN_REFRESH)]
     assert merge.judge(REPO, _pull(opener=PIN_REFRESH)).action == "merge"
+
+
+def test_a_reused_branch_name_does_not_inherit_old_pushes(github: FakeGitHub) -> None:
+    """Dependabot reuses branch names. Whoever restores a deleted branch is a new pusher."""
+    old = [_push("owner", kind="branch_deletion"), _push("owner", "b" * 40)] * 60
+    github.pushes = [_push(DEPENDABOT), *old[:99]]
+    assert merge.judge(REPO, _pull()).action == "merge"
+    github.pushes = [_push("owner"), _push("owner", kind="branch_deletion"), _push(DEPENDABOT)]
+    assert merge.judge(REPO, _pull()).reason == "pushed to by owner"
 
 
 @pytest.mark.parametrize(
@@ -209,7 +226,7 @@ def test_a_major_or_a_conflict_keeps_it_open_even_behind_main(github: FakeGitHub
     github.behind = 3
     github.mergeable = False
     assert merge.judge(REPO, _pull()) == merge.Verdict("leave", "conflicts with main")
-    github.message = ONE_UPDATE.replace("10.1.0", "9.1.0")
+    github.messages.append("Updates `second` from 1.0.0 to 2.0.0")
     assert "major" in merge.judge(REPO, _pull()).reason
 
 
@@ -231,8 +248,8 @@ def test_a_failure_hides_behind_neither_a_status_nor_a_second_run(github: FakeGi
     assert merge.judge(REPO, _pull()).action == "wait"
 
 
-def test_a_commit_that_github_refused_to_merge_is_not_approved_again(github: FakeGitHub) -> None:
-    """An App's approval of the head commit means that an earlier merge failed."""
+def test_an_approved_commit_waits_only_while_github_blocks_it(github: FakeGitHub) -> None:
+    """A failed merge job is tried again, and a commit that a rule blocks is not."""
     review = {"state": "APPROVED", "commit_id": SHA, "user": {"type": "Bot"}}
     github.reviews = [
         review | {"user": {"type": "User"}},
@@ -242,7 +259,41 @@ def test_a_commit_that_github_refused_to_merge_is_not_approved_again(github: Fak
     ]
     assert merge.judge(REPO, _pull()).action == "merge"
     github.reviews.append(review)
-    assert merge.judge(REPO, _pull()).reason == "approved, but GitHub did not merge it"
+    assert merge.judge(REPO, _pull()).reason == "approved, but a rule on main blocks it"
+    assert merge.judge(REPO, _pull(), just_approved=True).action == "merge"
+    github.mergeable_state = "unknown"
+    assert merge.judge(REPO, _pull()).action == "merge"
+
+
+def test_an_update_is_chosen_when_nothing_can_merge() -> None:
+    """A pull request that waits or stays open does not hold back the others."""
+    verdicts = [
+        ({"number": number}, merge.Verdict(action, ""))
+        for number, action in enumerate(["wait", "leave", "update", "update"])
+    ]
+    assert merge.choose(verdicts) == verdicts[2]
+    assert merge.choose(verdicts[:2]) is None
+
+
+def test_the_judgment_before_the_merge_covers_only_the_chosen_commit(
+    github: FakeGitHub, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A check that failed, a newer commit, or a closed pull request leaves no step."""
+    output = tmp_path / "output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    github.reviews = [{"state": "APPROVED", "commit_id": SHA, "user": {"type": "Bot"}}]
+
+    assert merge.main(["7", "b" * 40]) == 0
+    assert merge.main(["8", SHA]) == 0
+    assert merge.main([]) == 0
+    assert not output.exists()
+    assert merge.main(["7", SHA]) == 0
+    assert output.read_text(encoding="utf-8") == f"action=merge\nnumber=7\nsha={SHA}\n"
+
+    output.unlink()
+    github.runs.append(github.run("Optional", "failure"))
+    assert merge.main(["7", SHA]) == 0
+    assert not output.exists()
 
 
 def test_main_chooses_a_merge_before_an_update(
@@ -257,10 +308,10 @@ def test_main_chooses_a_merge_before_an_update(
     github.pulls = (_pull(2), _pull(3), _pull(4))
     actions = {2: "update", 3: "merge", 4: "merge"}
     monkeypatch.setattr(
-        merge, "judge", lambda _repo, pull: merge.Verdict(actions[pull["number"]], "because")
+        merge, "judge", lambda _repo, pull, **_: merge.Verdict(actions[pull["number"]], "because")
     )
 
-    assert merge.main() == 0
+    assert merge.main([]) == 0
     assert output.read_text(encoding="utf-8") == f"action=merge\nnumber=3\nsha={SHA}\n"
     assert capsys.readouterr().out.splitlines() == [
         f"- #{number} Bump eslint: {action}, because" for number, action in actions.items()
@@ -290,6 +341,7 @@ def test_only_an_untouched_bot_pull_request_can_be_approved(
     pushers: list[str],
 ) -> None:
     """Every check passes on these, and still no job that approves or merges starts."""
+    assert frozenset({DEPENDABOT, PIN_REFRESH}) == merge.OPENERS
     output = tmp_path / "output"
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
     pull = _pull(opener=opener)
@@ -298,7 +350,7 @@ def test_only_an_untouched_bot_pull_request_can_be_approved(
     github.pulls = (pull,)
     github.pushes = [_push(pusher) for pusher in pushers]
 
-    assert merge.main() == 0
+    assert merge.main([]) == 0
     assert not output.exists()
     assert "Nothing to merge or update." in capsys.readouterr().out
 
@@ -312,5 +364,5 @@ def test_main_fails_when_github_cannot_be_read(
         raise GhError("HTTP 403")
 
     monkeypatch.setattr(merge.gh_runner, "resolve_repo", refuse)
-    assert merge.main() == 1
+    assert merge.main([]) == 1
     assert "HTTP 403" in capsys.readouterr().err

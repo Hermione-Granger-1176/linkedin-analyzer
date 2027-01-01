@@ -403,7 +403,7 @@ it("resolves a relative interpreter path against the repository", () => {
     expect(result.stdout).toContain("All overrides are stale");
 });
 
-it("names the failed command when npm prints nothing, as after a timeout", () => {
+it("names the failed command when npm prints nothing", () => {
     const { result } = runChecker({ silent: "install" });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("npm installation failed");

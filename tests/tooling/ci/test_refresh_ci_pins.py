@@ -77,7 +77,7 @@ def test_newest_version_skips_young_releases_and_never_goes_back(
 
 
 def test_release_lists_come_from_github_and_npm(monkeypatch: pytest.MonkeyPatch) -> None:
-    """GitHub drafts and prereleases are left out, and so are versions withdrawn from npm."""
+    """GitHub drafts and prereleases, and deprecated or withdrawn npm versions, are left out."""
     published = "2026-12-01T00:00:00Z"
     stable = {"tag_name": "v6.0.0", "published_at": published, "draft": False, "prerelease": False}
     payloads: dict[str, object] = {
@@ -87,8 +87,8 @@ def test_release_lists_come_from_github_and_npm(monkeypatch: pytest.MonkeyPatch)
             stable | {"prerelease": True},
         ],
         "https://registry.npmjs.org/@scope/tool": {
-            "versions": {"1.2.0": {}},
-            "time": {"created": published, "1.2.0": published, "1.3.0": published},
+            "versions": {"1.2.0": {}, "1.2.1": {"deprecated": "Broken build"}},
+            "time": dict.fromkeys(("created", "1.2.0", "1.2.1", "1.3.0"), published),
         },
     }
 
@@ -104,14 +104,14 @@ def test_release_lists_come_from_github_and_npm(monkeypatch: pytest.MonkeyPatch)
     assert pins.npm_releases("@scope/tool") == [("1.2.0", published)]
 
 
-def test_installed_versions_needs_a_hook_revision(
+def test_installed_versions_needs_every_pin(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Fails when the pre-commit configuration does not name the hook repository."""
+    """Fails when a pin is not where the script expects it."""
     config = tmp_path / ".pre-commit-config.yaml"
     config.write_text("repos: []\n", encoding="utf-8")
     monkeypatch.setattr(pins, "PRE_COMMIT_PATH", config)
-    with pytest.raises(ValueError, match="no pre-commit-hooks revision"):
+    with pytest.raises(ValueError, match="No pre-commit-hooks revision"):
         pins.installed_versions()
 
 
@@ -297,11 +297,12 @@ def test_main_updates_every_pin_and_reports_the_version_changes(
     monkeypatch.setattr(pins, "PRE_COMMIT_PATH", pre_commit)
     monkeypatch.setattr(pins, "MAKEFILE_PATH", makefile)
     monkeypatch.setattr(pins.subprocess, "run", fake_run)
-    monkeypatch.setattr(pins, "npm_releases", lambda _package: [("1.62.0", old), ("1.63.0", young)])
-    monkeypatch.setattr(
-        pins, "github_releases", lambda _repo, **_kwargs: [("v6.0.0", old), ("v6.1.0", young)]
-    )
-    monkeypatch.setattr(pins, "registry_digest", lambda _image: DIGEST)
+    npm = {"@playwright/test": [("1.62.0", old), ("1.63.0", young)]}
+    hooks = {"pre-commit/pre-commit-hooks": [("v6.0.0", old), ("v6.1.0", young)]}
+    images = {"mcr.microsoft.com/playwright:v1.62.0-noble": f"sha256:{'b' * 64}"}
+    monkeypatch.setattr(pins, "npm_releases", npm.__getitem__)
+    monkeypatch.setattr(pins, "github_releases", lambda repo, **_kwargs: hooks[repo])
+    monkeypatch.setattr(pins, "registry_digest", images.__getitem__)
     monkeypatch.setattr(pins.refresh_action_shas, "WORKFLOW_ROOTS", (tmp_path,))
     monkeypatch.setattr(
         pins.refresh_action_shas, "github_fetch", lambda _repo, _ref, **_kwargs: "a" * 40
@@ -318,6 +319,7 @@ def test_main_updates_every_pin_and_reports_the_version_changes(
     assert output.read_text(encoding="utf-8").splitlines() == [
         "updates<<END_OF_UPDATES",
         "Updates `@playwright/test` from 1.61.0 to 1.62.0",
+        "Updates `playwright-image` from `aaaaaaa` to `bbbbbbb`",
         "Updates `pre-commit-hooks` from 5.0.0 to 6.0.0",
         "END_OF_UPDATES",
     ]

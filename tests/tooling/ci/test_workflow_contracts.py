@@ -271,7 +271,10 @@ def test_the_dependency_merge_runs_only_code_from_main() -> None:
 
     assert workflow["on"] == {
         "workflow_run": {
-            "workflows": ["CI", "CodeQL", "Dependency Review"],
+            "workflows": [
+                yaml.safe_load((WORKFLOWS_DIR / name).read_text(encoding="utf-8"))["name"]
+                for name in ("ci.yml", "codeql.yml", "dependency-review.yml", "web-smoke.yml")
+            ],
             "types": ["completed"],
             "branches": ["main", "dependabot/**", "ci/refresh-ci-pins-*"],
         },
@@ -281,26 +284,75 @@ def test_the_dependency_merge_runs_only_code_from_main() -> None:
     checkouts = [
         (name, step["with"])
         for name, job in workflow["jobs"].items()
-        for step in job["steps"]
+        for step in job.get("steps", [])
         if step.get("uses", "").startswith("actions/checkout@")
     ]
-    assert checkouts == [("choose", {"ref": "main", "persist-credentials": "false"})]
+    from_main = {"ref": "main", "persist-credentials": "false"}
+    assert checkouts == [("choose", from_main), ("merge", from_main)]
+    assert workflow["concurrency"] == {"group": "${{ github.workflow }}"}
 
 
 def test_the_dependency_merge_acts_only_on_the_commit_it_checked() -> None:
-    """Approve, merge, and update all name the SHA that the first job judged."""
+    """Every job names the pull request and the SHA that the first job judged."""
     jobs = yaml.safe_load((WORKFLOWS_DIR / "merge-dependency-prs.yml").read_text(encoding="utf-8"))[
         "jobs"
     ]
-    approve, finish = (jobs[name]["steps"][-1] for name in ("approve", "merge"))
+    chosen = {name: f"${{{{ needs.choose.outputs.{name} }}}}" for name in jobs["choose"]["outputs"]}
+    choose, approve = (jobs[name]["steps"][-1] for name in ("choose", "approve"))
+    again, finish = jobs["merge"]["steps"][-2:]
+    pull = f"repos/${{{{ github.repository }}}}/pulls/{chosen['number']}"
+    app_token = "${{ steps.app-token.outputs.token }}"
 
-    assert approve["env"]["SHA"] == finish["env"]["SHA"] == "${{ needs.choose.outputs.sha }}"
+    assert jobs["choose"]["outputs"] == {
+        name: f"${{{{ steps.choose.outputs.{name} }}}}" for name in ("action", "number", "sha")
+    }
+    assert choose["id"] == "choose"
+    assert choose["run"].splitlines() == [
+        "set -o pipefail",
+        'make ci-choose-dependency-pr | tee -a "$GITHUB_STEP_SUMMARY"',
+    ]
+    assert approve["env"] == {"GH_TOKEN": app_token, "PULL": pull, "SHA": chosen["sha"]}
     assert approve["run"].splitlines() == [
         '[ "$(gh api "$PULL" --jq .head.sha)" = "$SHA" ]',
         'gh api "$PULL/reviews" -f event=APPROVE -f commit_id="$SHA" --jq .html_url',
     ]
-    assert '"$PULL/merge" -f merge_method=squash -f sha="$SHA"' in finish["run"]
-    assert '"$PULL/update-branch" -f expected_head_sha="$SHA"' in finish["run"]
+    assert again["id"] == "again"
+    assert again["env"] == {
+        "GH_TOKEN": "${{ github.token }}",
+        "NUMBER": chosen["number"],
+        "SHA": chosen["sha"],
+    }
+    assert again["run"] == 'make ci-choose-dependency-pr pr_num="$NUMBER" sha="$SHA"'
+    makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+    assert "-m scripts.ci.dependency_merge $(pr_num) $(sha)\n" in makefile
+    assert finish["if"] == "steps.again.outputs.action == needs.choose.outputs.action"
+    assert finish["env"] == approve["env"] | {"ACTION": chosen["action"]}
+    assert finish["run"].splitlines() == [
+        'if [ "$ACTION" = merge ]; then',
+        '  gh api -X PUT "$PULL/merge" -f merge_method=squash -f sha="$SHA" --jq .message',
+        "else",
+        '  gh api -X PUT "$PULL/update-branch" -f expected_head_sha="$SHA" --jq .message',
+        "fi",
+    ]
+
+
+def test_a_failed_dependency_merge_opens_an_alert() -> None:
+    """GitHub notifies whoever started a run, and a bot starts these."""
+    jobs = yaml.safe_load((WORKFLOWS_DIR / "merge-dependency-prs.yml").read_text(encoding="utf-8"))[
+        "jobs"
+    ]
+    failure, recovery = jobs["report-failure"], jobs["report-recovery"]
+
+    assert failure["needs"] == ["choose", "approve", "merge"]
+    assert failure["if"] == "failure()"
+    assert recovery["needs"] == "merge"
+    assert recovery["if"] == "!cancelled() && needs.merge.result == 'success'"
+    for alert, state in ((failure, "open"), (recovery, "close")):
+        assert alert["uses"] == "./.github/workflows/alert-issue.yml"
+        assert alert["with"]["state"] == state
+        assert alert["with"]["label"] == "merge-dependency-prs"
+        assert alert["permissions"] == {"contents": "read", "issues": "write"}
+    assert failure["with"]["title"] == recovery["with"]["title"]
 
 
 def test_the_pin_refresh_reads_its_key_on_main_and_names_its_version_changes() -> None:
@@ -315,8 +367,15 @@ def test_the_pin_refresh_reads_its_key_on_main_and_names_its_version_changes() -
     )
 
     assert refresh["environment"] == "dependency-updates"
+    assert steps["Create escalation token"]["with"] == {
+        "client-id": "${{ vars.ESCALATION_APP_ID }}",
+        "private-key": "${{ secrets.ESCALATION_APP_PRIVATE_KEY }}",
+    }
     assert steps["Update CI pins"]["id"] == "pins"
+    assert steps["Update CI pins"]["if"] == "steps.pending.outputs.found == ''"
     commit = steps["Commit changes with verified commit"]["with"]
+    assert commit["commit-mode"] == "force-pr"
+    assert commit["fallback-branch-prefix"] == "ci/refresh-ci-pins"
     assert commit["commit-body"] == "${{ steps.pins.outputs.updates }}"
     assert action["runs"]["steps"][0]["env"]["COMMIT_BODY"] == "${{ inputs.commit-body }}"
 
@@ -328,10 +387,19 @@ def test_each_app_in_the_dependency_merge_has_one_role() -> None:
         Loader=yaml.BaseLoader,
     )
     jobs = workflow["jobs"]
-    tokens = {name: jobs[name]["steps"][0]["with"] for name in ("approve", "merge")}
+    tokens = {
+        name: step["with"]
+        for name in ("approve", "merge")
+        for step in jobs[name]["steps"]
+        if step.get("id") == "app-token"
+    }
+    reads = dict.fromkeys(("checks", "contents", "pull-requests", "statuses"), "read")
 
     assert workflow["permissions"] == {}
-    assert set(jobs["choose"]["permissions"].values()) == {"read"}
+    assert jobs["choose"]["permissions"] == jobs["merge"]["permissions"] == reads
+    assert "permissions" not in jobs["approve"]
+    assert jobs["approve"]["needs"] == "choose"
+    assert jobs["merge"]["needs"] == ["choose", "approve"]
     environments = {name: job["environment"] for name, job in jobs.items() if "environment" in job}
     assert environments == {"approve": "dependency-approval", "merge": "dependency-updates"}
     assert set(environments.values()) == set(repo_audit.MAIN_ONLY_ENVIRONMENTS)

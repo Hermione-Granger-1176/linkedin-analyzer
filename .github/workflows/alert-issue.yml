@@ -1,6 +1,6 @@
 name: Alert Issue
 
-# Reusable workflow that syncs one tracking issue for a scheduled workflow.
+# Reusable workflow that syncs one tracking issue for the workflow that calls it.
 # Callers pass the title, label, and state. Issue logic: scripts/ci/issue_alerts.py.
 
 on:

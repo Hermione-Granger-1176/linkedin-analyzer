@@ -105,6 +105,13 @@ REQUIRED_PROTECTION_BLOCKS = {
     "required_conversation_resolution": "does not require conversation resolution",
 }
 
+# Review rules that must be on. Without them, an approval by the approvals App could stand
+# for a commit that someone pushed after it.
+REQUIRED_REVIEW_RULES = {
+    "dismiss_stale_reviews": "keeps an approval after a new push",
+    "require_last_push_approval": "does not require approval of the last push",
+}
+
 # Branch protection blocks that must report ``enabled: false``. These two allow
 # history to be rewritten or removed.
 FORBIDDEN_PROTECTION_BLOCKS = {
@@ -618,17 +625,26 @@ def audit_protection(protection: dict[str, object] | None, *, default_branch: st
         return [f"{default_branch} has no branch protection at all"]
 
     findings = []
+    checks = protection.get("required_status_checks")
     missing_checks = EXPECTED_REQUIRED_CHECKS - extract_required_checks(protection)
     if missing_checks:
         findings.append(f"{label} is missing required checks: " + ", ".join(sorted(missing_checks)))
+    elif isinstance(checks, dict) and checks.get("strict") is not True:
+        findings.append(f"{label} does not require branches to be up to date")
 
     reviews = protection.get("required_pull_request_reviews")
-    approvals = None
-    if isinstance(reviews, dict):
-        approvals = reviews.get("required_approving_review_count")
+    if not isinstance(reviews, dict):
+        reviews = {}
+    approvals = reviews.get("required_approving_review_count")
     # bool is excluded because it subclasses int.
     if not isinstance(approvals, int) or isinstance(approvals, bool) or approvals < 1:
         findings.append(f"{label} does not require at least 1 approving review")
+    else:
+        findings.extend(
+            f"{label} {description}"
+            for key, description in REQUIRED_REVIEW_RULES.items()
+            if reviews.get(key) is not True
+        )
 
     for key, description in sorted(REQUIRED_PROTECTION_BLOCKS.items()):
         if not _block_enabled(protection, key):
@@ -702,8 +718,12 @@ def _fetch_repo_settings(
     }
     rulesets = _fetch_ruleset_details(repo, run_fn=run_fn)
     protection = _fetch_protection(repo, default_branch, run_fn=run_fn)
-    variables = _fetch_object(f"repos/{repo}/actions/variables", "Actions variables", run_fn=run_fn)
-    secrets = _fetch_object(f"repos/{repo}/actions/secrets", "Actions secrets", run_fn=run_fn)
+    variables = _fetch_object(
+        f"repos/{repo}/actions/variables?per_page=30", "Actions variables", run_fn=run_fn
+    )
+    secrets = _fetch_object(
+        f"repos/{repo}/actions/secrets?per_page=100", "Actions secrets", run_fn=run_fn
+    )
     return _RepoSettings(
         repository=repository,
         actions_permissions=actions_permissions,

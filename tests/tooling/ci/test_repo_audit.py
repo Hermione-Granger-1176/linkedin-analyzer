@@ -22,8 +22,8 @@ if TYPE_CHECKING:
 REPO = "owner/name"
 REPO_PATH = f"repos/{REPO}"
 PROTECTION_PATH = f"{REPO_PATH}/branches/main/protection"
-VARIABLES_PATH = f"{REPO_PATH}/actions/variables"
-SECRETS_PATH = f"{REPO_PATH}/actions/secrets"
+VARIABLES_PATH = f"{REPO_PATH}/actions/variables?per_page=30"
+SECRETS_PATH = f"{REPO_PATH}/actions/secrets?per_page=100"
 ACTIONS_PERMISSIONS_PATH = f"{REPO_PATH}/actions/permissions"
 SELECTED_ACTIONS_PATH = f"{ACTIONS_PERMISSIONS_PATH}/selected-actions"
 PYPI_ENVIRONMENT_PATH = f"{REPO_PATH}/environments/{repo_audit.PYPI_ENVIRONMENT_NAME}"
@@ -48,8 +48,15 @@ HEALTHY_REPOSITORY: dict[str, object] = {
 }
 
 HEALTHY_PROTECTION: dict[str, object] = {
-    "required_status_checks": {"contexts": sorted(repo_audit.EXPECTED_REQUIRED_CHECKS)},
-    "required_pull_request_reviews": {"required_approving_review_count": 1},
+    "required_status_checks": {
+        "strict": True,
+        "contexts": sorted(repo_audit.EXPECTED_REQUIRED_CHECKS),
+    },
+    "required_pull_request_reviews": {
+        "required_approving_review_count": 1,
+        "dismiss_stale_reviews": True,
+        "require_last_push_approval": True,
+    },
     "required_signatures": {"enabled": True},
     "required_linear_history": {"enabled": True},
     "required_conversation_resolution": {"enabled": True},
@@ -256,7 +263,8 @@ def test_a_renamed_required_check_is_reported_by_name() -> None:
 
 def test_checks_pinned_to_an_app_id_count_the_same_as_plain_contexts() -> None:
     """Checks listed with an app ID count the same as plain contexts."""
-    pinned = {"checks": [{"context": name} for name in repo_audit.EXPECTED_REQUIRED_CHECKS]}
+    checks = [{"context": name} for name in repo_audit.EXPECTED_REQUIRED_CHECKS]
+    pinned = {"strict": True, "checks": checks}
     assert _audit(protection=_protection(required_status_checks=pinned)) == []
 
 
@@ -301,6 +309,31 @@ def test_review_requirements_below_one_approval_are_reported(reviews: object) ->
     """A review requirement with a count below one is reported."""
     findings = _audit(protection=_protection(required_pull_request_reviews=reviews))
     assert findings == ["main branch protection does not require at least 1 approving review"]
+
+
+@pytest.mark.parametrize(
+    ("block", "rule", "finding"),
+    [
+        ("required_status_checks", "strict", "does not require branches to be up to date"),
+        (
+            "required_pull_request_reviews",
+            "dismiss_stale_reviews",
+            "keeps an approval after a new push",
+        ),
+        (
+            "required_pull_request_reviews",
+            "require_last_push_approval",
+            "does not require approval of the last push",
+        ),
+    ],
+)
+def test_a_rule_that_self_merging_needs_is_reported_when_off(
+    block: str, rule: str, finding: str
+) -> None:
+    """The dependency merge relies on GitHub to enforce these."""
+    settings = HEALTHY_PROTECTION[block] | {rule: False}  # type: ignore[operator]
+    findings = _audit(protection=_protection(**{block: settings}))
+    assert findings == [f"main branch protection {finding}"]
 
 
 def test_a_boolean_approval_count_is_not_mistaken_for_one_approval() -> None:

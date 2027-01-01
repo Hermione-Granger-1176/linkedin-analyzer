@@ -932,8 +932,8 @@ ci-changed-areas: ## Report which CI areas a change touches (make ci-changed-are
 ci-check-results: ## Check CI job results against the areas a change touched (make ci-check-results)
 	@$(PY_PATH_PREFIX) $(SYSTEM_PYTHON) -m scripts.ci.job_gating check-results
 
-ci-choose-dependency-pr: ## Judge every open dependency pull request and choose one to merge or update
-	@$(PY_PATH_PREFIX) $(SYSTEM_PYTHON) -m scripts.ci.dependency_merge
+ci-choose-dependency-pr: ## Judge the open dependency pull requests and choose one to merge or update, or judge one again [pr_num=N sha=SHA]
+	@$(PY_PATH_PREFIX) $(SYSTEM_PYTHON) -m scripts.ci.dependency_merge $(pr_num) $(sha)
 
 # Reads the reports that test-py and test-js leave behind, so run it after them.
 ci-coverage-summary: ## Print the coverage totals as markdown for a job summary (make ci-coverage-summary)

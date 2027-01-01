@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import re
 import sys
+from collections import Counter
 from dataclasses import dataclass
+from itertools import takewhile
 from typing import TYPE_CHECKING, Any
 
 from scripts.ci.repo_audit import EXPECTED_REQUIRED_CHECKS
@@ -29,8 +31,10 @@ PRIMARY_APP = "hermione1176[bot]"
 OPENERS = frozenset({DEPENDABOT, ESCALATION_APP})
 ACTIVITY_LIMIT = 100
 
-DEPENDENCY_ENTRY = re.compile(r"^- dependency-name: ", re.MULTILINE)
-VERSION_CHANGE = re.compile(r"^(?:Bumps|Updates) (.*) from (\S+) to (\S+?)\.?$", re.MULTILINE)
+DEPENDENCY_ENTRY = re.compile(r'^- dependency-name: "?([^"\n]+)', re.MULTILINE)
+VERSION_CHANGE = re.compile(
+    r"^(?:Bumps|Updates) [`\[]?([^`\]\s]+)\S* from (\S+) to (\S+)$", re.MULTILINE
+)
 
 
 @dataclass(frozen=True)
@@ -49,18 +53,20 @@ def _major(name: str, version: str) -> str | None:
     """
     if version.startswith("`"):
         return None if "/" in name else "digest"
-    return re.split(r"[.-]", version.removeprefix("v"))[0]
+    return version.split(".")[0]
 
 
 def holds_no_major(message: str) -> bool:
     """Return whether the commit message names every version change and none is a major.
 
-    A message in an unknown format, or with fewer version changes than dependencies,
+    A message in an unknown format, or one that lists a dependency without its versions,
     does not count as free of majors.
     """
     changes = VERSION_CHANGE.findall(message)
-    return len(changes) >= max(1, len(DEPENDENCY_ENTRY.findall(message))) and all(
-        _major(name, old) == _major(name, new) is not None for name, old, new in changes
+    return (
+        bool(changes)
+        and Counter(DEPENDENCY_ENTRY.findall(message)) <= Counter(name for name, _, _ in changes)
+        and all(_major(name, old) == _major(name, new) is not None for name, old, new in changes)
     )
 
 
@@ -79,16 +85,17 @@ def judge_checks(rows: list[CheckRow]) -> Verdict:
 def _stranger_pushed(repo: str, pull: dict[str, Any]) -> str | None:
     """Return why the branch may hold someone else's commit, or None when it cannot.
 
-    Reads GitHub's record of pushes to the branch. Only the account that opened the pull
-    request and the primary App may be in it.
+    Reads GitHub's record of pushes to the branch, newest first, back to the last time a
+    branch with this name was deleted. Only the account that opened the pull request and
+    the primary App may be in it.
     """
     log = gh_runner.rest(
         f"repos/{repo}/activity",
         fields={"ref": f"refs/heads/{pull['head']['ref']}", "per_page": ACTIVITY_LIMIT},
     )
-    if len(log) == ACTIVITY_LIMIT:
+    pushes = list(takewhile(lambda push: push["activity_type"] != "branch_deletion", log))
+    if len(pushes) == ACTIVITY_LIMIT:
         return "has too many pushes to read in one request"
-    pushes = [push for push in log if push["activity_type"] != "branch_deletion"]
     pushers = {(push["actor"] or {}).get("login", "a deleted account") for push in pushes}
     others = sorted(pushers - {pull["user"]["login"], PRIMARY_APP})
     if others:
@@ -108,8 +115,11 @@ def _approved_by_an_app(repo: str, pull: dict[str, Any]) -> bool:
     )
 
 
-def judge(repo: str, pull: dict[str, Any]) -> Verdict:
-    """Judge one open dependency pull request at its current head commit."""
+def judge(repo: str, pull: dict[str, Any], *, just_approved: bool = False) -> Verdict:
+    """Judge one open dependency pull request at its current head commit.
+
+    GitHub may still call a pull request blocked right after its approval.
+    """
     number, sha = pull["number"], pull["head"]["sha"]
     stranger = _stranger_pushed(repo, pull)
     if stranger:
@@ -119,13 +129,19 @@ def judge(repo: str, pull: dict[str, Any]) -> Verdict:
     if not holds_no_major("\n".join(commit["commit"]["message"] for commit in commits)):
         return Verdict("leave", "holds a major version, or does not name every version")
 
-    if gh_runner.rest(f"repos/{repo}/pulls/{number}")["mergeable"] is False:
+    details = gh_runner.rest(f"repos/{repo}/pulls/{number}")
+    if details["mergeable"] is False:
         return Verdict("leave", f"conflicts with {BASE_BRANCH}")
     if gh_runner.rest(f"repos/{repo}/compare/{BASE_BRANCH}...{sha}")["behind_by"]:
         return Verdict("update", f"is behind {BASE_BRANCH}")
     verdict = judge_checks(check_rows(status_check_rollup(repo, sha)))
-    if verdict.action == "merge" and _approved_by_an_app(repo, pull):
-        return Verdict("leave", "approved, but GitHub did not merge it")
+    if (
+        verdict.action == "merge"
+        and not just_approved
+        and details["mergeable_state"] == "blocked"
+        and _approved_by_an_app(repo, pull)
+    ):
+        return Verdict("leave", f"approved, but a rule on {BASE_BRANCH} blocks it")
     return verdict
 
 
@@ -137,8 +153,11 @@ def choose(
     return min(ranked, key=lambda entry: entry[1].action, default=None)
 
 
-def main() -> int:
-    """Print a verdict for each dependency pull request and output the chosen step."""
+def main(chosen_before: list[str]) -> int:
+    """Print a verdict for each dependency pull request and output the chosen step.
+
+    With the number and the SHA of a pull request chosen before, judge only that one.
+    """
     try:
         repo = gh_runner.resolve_repo()
         pulls = [
@@ -147,8 +166,9 @@ def main() -> int:
                 f"repos/{repo}/pulls", fields={"state": "open", "base": BASE_BRANCH}
             )
             if pull["user"]["login"] in OPENERS
+            and chosen_before in ([], [str(pull["number"]), pull["head"]["sha"]])
         ]
-        verdicts = [(pull, judge(repo, pull)) for pull in pulls]
+        verdicts = [(pull, judge(repo, pull, just_approved=bool(chosen_before))) for pull in pulls]
     except GhError as exc:
         print(f"Could not judge the dependency pull requests: {exc}", file=sys.stderr)
         return 1
@@ -167,4 +187,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":  # pragma: no cover
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

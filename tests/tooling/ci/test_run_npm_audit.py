@@ -481,7 +481,19 @@ def test_audit_reports_unreviewed_vulnerability() -> None:
     assert errors == ("Unreviewed npm vulnerability: left-pad high GHSA-aaaa-bbbb-cccc",)
 
 
-def test_audit_reports_how_many_copies_are_affected() -> None:
+@pytest.mark.parametrize(
+    ("exceptions", "expected"),
+    [
+        ((), "Unreviewed npm vulnerability: left-pad high 1 (2 copies)"),
+        (
+            ("2000-01-01",),
+            "Expired npm vulnerability exception: left-pad 1 review_by=2000-01-01 (2 copies)",
+        ),
+    ],
+)
+def test_audit_reports_how_many_copies_are_affected(
+    exceptions: tuple[str, ...], expected: str
+) -> None:
     """Name the number of affected installs when npm lists more than one."""
     payload: dict[str, object] = {
         "vulnerabilities": {
@@ -494,11 +506,14 @@ def test_audit_reports_how_many_copies_are_affected() -> None:
     }
     _ignored, errors = run_npm_audit._audit_npm_dependencies(
         today=date(2026, 1, 1),
-        exceptions=(),
+        exceptions=tuple(
+            _exception(vulnerability_id="1", review_by=date.fromisoformat(value))
+            for value in exceptions
+        ),
         findings=run_npm_audit._parse_npm_audit(payload),
     )
 
-    assert errors == ("Unreviewed npm vulnerability: left-pad high 1 (2 copies)",)
+    assert errors == (expected,)
 
 
 def test_audit_allows_reviewed_unfixed_vulnerability() -> None:

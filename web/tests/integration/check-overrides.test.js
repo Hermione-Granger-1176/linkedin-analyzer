@@ -293,6 +293,13 @@ it.each([true, false])("counts affected copies when another copy has the advisor
     expect(run.result.stdout).toContain("All overrides are stale");
 });
 
+it("keeps an override when removing it adds a copy that a rejected exception covers", () => {
+    const expired = { id: "GHSA-grv7-fg5c-xmjg", package: "braces", review_by: "2000-01-01" };
+    expectOverridesKept(
+        runChecker({ otherCopy: true, exceptions: [deepmergeException(expired)], fix: true }),
+    );
+});
+
 it("accepts a fix-restricted exception while no fix exists", () => {
     const { result } = runChecker({
         upstreamFixed: true,

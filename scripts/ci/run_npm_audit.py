@@ -308,22 +308,22 @@ def _audit_npm_dependencies(
     for finding in findings:
         matching = tuple(entry for entry in exceptions if _matches_exception(entry, finding))
         matched_exception_keys.update(entry.key for entry in matching)
+        copies = f" ({finding.copies} copies)" if finding.copies > 1 else ""
 
         # An exception that cannot apply is an error even for a finding below the
         # audit level.
         error = _finding_exception_error(finding, matching, today)
         if error is not None:
-            errors.append(error)
+            errors.append(f"{error}{copies}")
             continue
 
         if not _is_gated(finding.severity, audit_level):
             continue
 
         if not matching:
-            suffix = f" ({finding.copies} copies)" if finding.copies > 1 else ""
             errors.append(
                 "Unreviewed npm vulnerability: "
-                f"{finding.package} {finding.severity} {finding.advisory_id}{suffix}"
+                f"{finding.package} {finding.severity} {finding.advisory_id}{copies}"
             )
             continue
 

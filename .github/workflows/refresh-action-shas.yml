@@ -56,6 +56,9 @@ jobs:
         with:
           client-id: ${{ vars.ESCALATION_APP_ID }}
           private-key: ${{ secrets.ESCALATION_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
 
       - name: Checkout repository
         if: steps.pending.outputs.found == ''

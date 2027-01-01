@@ -27,7 +27,6 @@ if TYPE_CHECKING:
 BASE_BRANCH = "main"
 DEPENDABOT = "dependabot[bot]"
 ESCALATION_APP = "harryp1176[bot]"
-PRIMARY_APP = "hermione1176[bot]"
 OPENERS = frozenset({DEPENDABOT, ESCALATION_APP})
 ACTIVITY_LIMIT = 100
 
@@ -87,7 +86,7 @@ def _stranger_pushed(repo: str, pull: dict[str, Any]) -> str | None:
 
     Reads GitHub's record of pushes to the branch, newest first, back to the last time a
     branch with this name was deleted. Only the account that opened the pull request and
-    the primary App may be in it.
+    the escalation App, which updates branches from main, may be in it.
     """
     log = gh_runner.rest(
         f"repos/{repo}/activity",
@@ -97,7 +96,7 @@ def _stranger_pushed(repo: str, pull: dict[str, Any]) -> str | None:
     if len(pushes) == ACTIVITY_LIMIT:
         return "has too many pushes to read in one request"
     pushers = {(push["actor"] or {}).get("login", "a deleted account") for push in pushes}
-    others = sorted(pushers - {pull["user"]["login"], PRIMARY_APP})
+    others = sorted(pushers - {pull["user"]["login"], ESCALATION_APP})
     if others:
         return "pushed to by " + ", ".join(others)
     if not any(push["after"] == pull["head"]["sha"] for push in pushes):

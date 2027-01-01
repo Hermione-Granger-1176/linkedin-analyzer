@@ -122,7 +122,7 @@ Dependabot's scheduled updates wait until a release is 7 days old. Security upda
 `merge-dependency-prs.yml` runs when CI, CodeQL, or the dependency review finishes on `main` or on a dependency branch. It also runs after each web smoke check. It merges a pull request only when all of these are true:
 
 - Dependabot or the escalation App opened it. The account decides, not the branch name, the title, or a label.
-- Nobody else has pushed to the branch, except the primary App when it updates the branch from `main`. GitHub's record of pushes decides, not the author in a commit.
+- Nobody else has pushed to the branch, except the escalation App when it updates the branch from `main`. GitHub's record of pushes decides, not the author in a commit.
 - The commit message names the old and the new version of every dependency, and no major version changes. An update from 0.17 to 0.18 is not a major. An Action that moves from one commit hash to another names no version, so it stays open.
 - The branch has every commit of `main`.
 - Every required check is there, and every check and commit status has finished without failing. Checks that GitHub does not require count too.
@@ -130,7 +130,7 @@ Dependabot's scheduled updates wait until a release is 7 days old. Security upda
 
 Every other pull request stays open for a person, and that includes each one that a person or a coding session opens. To see the verdicts, open the run summary or run `make ci-choose-dependency-pr`, which changes nothing.
 
-Each run takes one step for one pull request. If one can merge, the approvals App approves the checked commit and the primary App merges it. Otherwise the primary App updates the newest pull request that is behind `main`, and its checks start again. The last job judges the pull request once more right before the merge or the update, and stops if the answer has changed. GitHub refuses both when the branch has a newer commit than the checked one. The merge starts CI on `main`, and the end of that CI run starts the next step.
+Each run takes one step for one pull request. If one can merge, the approvals App approves the checked commit and the escalation App merges it. Otherwise the escalation App updates the newest pull request that is behind `main`, and its checks start again. The last job judges the pull request once more right before the merge or the update, and stops if the answer has changed. GitHub refuses both when the branch has a newer commit than the checked one. The merge starts CI on `main`, and the end of that CI run starts the next step.
 
 A check that finishes after the workflows, such as a requested Copilot review, starts no run. The pull request then waits for the next run. The web smoke check starts one twice a day. To start a run by hand, use `make ci-dispatch workflow=merge-dependency-prs.yml ref=main`.
 
@@ -138,7 +138,7 @@ What to do when a pull request stays open depends on the reason in the verdict:
 
 - A check failed: rerun it, or fix the cause on `main`. When every check passes, the pull request merges itself.
 - It holds a major version, or a person pushed to the branch: review it and merge it by hand.
-- It conflicts with `main`: comment `@dependabot recreate`. Dependabot stops rebasing a branch after the primary App has updated it. For a pin refresh, close the pull request and run `refresh-action-shas.yml` by hand.
+- It conflicts with `main`: comment `@dependabot recreate`. Dependabot stops rebasing a branch after the escalation App has updated it. For a pin refresh, close the pull request and run `refresh-action-shas.yml` by hand.
 
 When a run fails, for example because an App key has expired, it opens an alert issue. GitHub notifies only the account that started a run, and here that is often a bot. A later run tries again, and the alert closes after the next run whose merge job succeeds.
 
@@ -184,22 +184,21 @@ The audit App needs `administration: read`, `secrets: read`, `actions_variables:
 
 The scheduled audit skips when `AUDIT_APP_ID` or `AUDIT_APP_PRIVATE_KEY` is absent. When the audit reaches a verdict, it opens or closes the `repo-settings-audit` alert issue.
 
-The repository uses four GitHub Apps with separate roles:
+The repository uses three GitHub Apps with separate roles:
 
-| Role       | ID and key                                        | Where they are                    | Purpose                                                            |
-| ---------- | ------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------ |
-| Primary    | `APP_ID`, `APP_PRIVATE_KEY`                       | `dependency-updates` environment  | Update a dependency branch from `main`, and merge the pull request |
-| Escalation | `ESCALATION_APP_ID`, `ESCALATION_APP_PRIVATE_KEY` | `dependency-updates` environment  | Monthly CI pin refresh pull request                                |
-| Approvals  | `APPROVAL_APP_ID`, `APPROVAL_APP_PRIVATE_KEY`     | `dependency-approval` environment | Approve a dependency pull request                                  |
-| Audit      | `AUDIT_APP_ID`, `AUDIT_APP_PRIVATE_KEY`           | Repository                        | Read-only repository settings audit and alert issue updates        |
+| Role       | ID and key                                        | Where they are                    | Purpose                                                                                             |
+| ---------- | ------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Escalation | `ESCALATION_APP_ID`, `ESCALATION_APP_PRIVATE_KEY` | `dependency-updates` environment  | Open the monthly CI pin refresh. Update a dependency branch from `main`, and merge the pull request |
+| Approvals  | `APPROVAL_APP_ID`, `APPROVAL_APP_PRIVATE_KEY`     | `dependency-approval` environment | Approve a dependency pull request                                                                   |
+| Audit      | `AUDIT_APP_ID`, `AUDIT_APP_PRIVATE_KEY`           | Repository                        | Read-only repository settings audit and alert issue updates                                         |
 
 Each ID is a variable that holds the App's Client ID. Each key is a secret.
 
-Only `main` can use the two environments, so a workflow on another branch of this repository cannot act as one of those Apps. That holds only while the keys are nowhere else: a repository secret here, or a copy in another repository, lets any branch there use the App. The page of `dependency-approval` on GitHub lists every approval with a link to its run. The settings audit checks both branch limits and reports a key that is also a repository secret. The audit App has no permission to list what an environment holds. When an ID or a key is missing there, the run that needs it fails. The audit stops with a setup failure when an environment does not exist.
+Only `main` can use the two environments, so a workflow on another branch of this repository cannot act as the escalation App or the approvals App. That holds only while the keys are nowhere else: a repository secret here, or a copy in another repository, lets any branch there use the App. The page of `dependency-approval` on GitHub lists every approval with a link to its run. The settings audit checks both branch limits and reports a key that is also a repository secret. The audit App has no permission to list what an environment holds. When an ID or a key is missing there, the run that needs it fails. The audit stops with a setup failure when an environment does not exist.
 
-The approvals App needs write access to contents and pull requests, because GitHub counts an approval only from an account that can write. The workflow asks for a token that can write pull requests and nothing else. The primary App needs write access to contents, pull requests, and workflows, because an update can change a workflow file.
+The approvals App needs write access to contents and pull requests, because GitHub counts an approval only from an account that can write. The workflow asks for a token that can write pull requests and nothing else. The escalation App needs write access to contents, pull requests, and workflows, because a refresh or an update can change a workflow file.
 
-Scope each installation to the required repositories. Keep private keys available only to the steps that create an App token or perform the verified writeback. Do not reuse one App for another role.
+Scope each installation to the required repositories. Keep private keys available only to the steps that create an App token or perform the verified writeback. Do not combine two of these roles in one App.
 
 ## Protect the supply chain
 

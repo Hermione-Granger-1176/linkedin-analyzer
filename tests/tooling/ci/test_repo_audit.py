@@ -835,7 +835,7 @@ def test_a_missing_secret_is_reported() -> None:
 
 def test_a_key_that_belongs_in_an_environment_is_reported() -> None:
     """A repository secret is open to workflows on every branch."""
-    keys = ("APPROVAL_APP_PRIVATE_KEY", "APP_PRIVATE_KEY", "ESCALATION_APP_PRIVATE_KEY")
+    keys = ("APPROVAL_APP_PRIVATE_KEY", "ESCALATION_APP_PRIVATE_KEY")
     names = ("AUDIT_APP_PRIVATE_KEY", "UNRELATED", *keys)
     assert _audit(secrets={"secrets": [{"name": name} for name in names]}) == [
         f"{key} is a repository secret, which every branch can read" for key in keys

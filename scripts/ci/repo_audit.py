@@ -6,7 +6,7 @@ secret-scanning settings from GitHub. Report differences from the expected
 configuration. Local source checks cannot establish those remote settings.
 
 The audit requires ``administration: read`` and ``secrets: read``. The scheduled
-workflow uses a separate audit App because GITHUB_TOKEN and the writeback Apps
+workflow uses a separate audit App because GITHUB_TOKEN and the other Apps
 lack those permissions. Maintainers can also run the audit with their own
 credentials.
 
@@ -51,9 +51,7 @@ EXPECTED_REQUIRED_CHECKS = frozenset(
 EXPECTED_VARIABLES = frozenset({"AUDIT_APP_ID"})
 EXPECTED_SECRETS = frozenset({"AUDIT_APP_PRIVATE_KEY"})
 # A workflow on any branch can read a repository secret.
-ENVIRONMENT_SECRETS = frozenset(
-    {"APP_PRIVATE_KEY", "APPROVAL_APP_PRIVATE_KEY", "ESCALATION_APP_PRIVATE_KEY"}
-)
+ENVIRONMENT_SECRETS = frozenset({"APPROVAL_APP_PRIVATE_KEY", "ESCALATION_APP_PRIVATE_KEY"})
 
 # Platform features that no job in this repository provides. Push protection
 # refuses a push that carries a secret. Dependabot security updates open fixes for

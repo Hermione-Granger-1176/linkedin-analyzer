@@ -41,7 +41,8 @@ def test_materialized_dependency_caches_use_exact_inputs() -> None:
     assert (
         "node-modules-${{ runner.os }}-${{ runner.arch }}"
         "-${{ steps.node-version.outputs.version }}"
-        "-${{ hashFiles('package.json', 'package-lock.json') }}"
+        "-${{ hashFiles('package.json', 'package-lock.json',"
+        " 'scripts/setup/patch-sentry-glob.mjs') }}"
     ) in CI_SETUP
 
     venv_block = CI_SETUP.split("- name: Cache virtual environment", maxsplit=1)[1].split(

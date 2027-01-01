@@ -54,7 +54,7 @@ def _is_gated(severity: str, audit_level: str) -> bool:
 class NpmVulnerabilityFinding:
     """One advisory reported by ``npm audit`` for a package.
 
-    ``copies`` counts the affected installs of the package. npm reports them for
+    ``nodes`` holds the install paths of the affected copies. npm reports them for
     the package, not for each advisory.
     """
 
@@ -63,7 +63,7 @@ class NpmVulnerabilityFinding:
     package: str
     severity: str
     fix_available: bool
-    copies: int = 1
+    nodes: tuple[str, ...] = ()
 
     @property
     def all_ids(self) -> tuple[str, ...]:
@@ -99,7 +99,7 @@ def _advisory_ids(via: dict[str, object]) -> tuple[str, tuple[str, ...]]:
 
 
 def _parse_advisory(
-    via: object, *, package: str, fix_available: bool, copies: int = 1
+    via: object, *, package: str, fix_available: bool, nodes: tuple[str, ...] = ()
 ) -> NpmVulnerabilityFinding | None:
     """Parse one ``via`` entry into a finding, or None for a package reference."""
     # ``via`` items are either advisory objects or bare package-name strings
@@ -125,7 +125,7 @@ def _parse_advisory(
         package=package,
         severity=severity,
         fix_available=fix_available,
-        copies=copies,
+        nodes=nodes,
     )
 
 
@@ -176,11 +176,11 @@ def _parse_npm_audit(payload: dict[str, object]) -> tuple[NpmVulnerabilityFindin
         if not isinstance(package_value, str) or not package_value.strip():
             raise ValueError(f"npm audit vulnerability has an invalid package name: {name}")
         package = package_value.strip()
-        nodes = node.get("nodes")
-        copies = len(nodes) if isinstance(nodes, list) else 1
+        node_paths = node.get("nodes")
+        nodes = tuple(map(str, node_paths)) if isinstance(node_paths, list) else ()
         for entry in via:
             finding = _parse_advisory(
-                entry, package=package, fix_available=fix_available, copies=copies
+                entry, package=package, fix_available=fix_available, nodes=nodes
             )
             if finding is not None:
                 findings.append(finding)
@@ -356,7 +356,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--findings-json",
         action="store_true",
         help=(
-            "Print every advisory with its number of affected installs as JSON and exit 0, "
+            "Print every advisory with its affected install paths as JSON and exit 0, "
             "without applying exceptions or the audit level"
         ),
     )
@@ -379,11 +379,11 @@ def main(argv: list[str] | None = None) -> int:
         return EVALUATION_ERROR_EXIT
 
     if args.findings_json:
-        copies = {
-            f"{finding.package} {finding.severity} {finding.advisory_id}": finding.copies
+        paths = {
+            f"{finding.package} {finding.severity} {finding.advisory_id}": finding.nodes
             for finding in findings
         }
-        print(json.dumps(copies))
+        print(json.dumps(paths))
         return 0
 
     ignored, errors = _audit_npm_dependencies(

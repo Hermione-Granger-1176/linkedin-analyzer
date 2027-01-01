@@ -20,7 +20,7 @@ The next step is to let a pull request merge itself when every check passes. Thr
 - Dependabot's scheduled updates wait 7 days after a release. Most malicious releases are found and removed sooner. Security updates do not wait.
 - The CI pin refresh starts from Dependabot's pull requests on the first day of the month, because GitHub starts cron runs hours late.
 - CI checks npm overrides and the container image in two new jobs. `scripts/ci/job_gating.py` decides which changes need them.
-- The override check lists the npm advisories with and without each override, starting from `package-lock.json`. An override stays when removing it adds an advisory or another affected copy of a package. Reviewed exceptions play no part.
+- The override check lists the npm advisories with and without each override, starting from `package-lock.json`. An override stays when removing it adds an advisory or an affected copy, which is an install path with its version and source. Reviewed exceptions play no part.
 - `make lock-check` in the quick gates replaces the two workflows that refreshed `uv.lock` on Dependabot branches. They last changed `uv.lock` on July 1, 2026 (#119), because Dependabot now updates it. On August 1 they pushed 38 empty commits to #215 before someone disabled them, and #216 fixed the loop.
 
 ## Rejected alternatives
@@ -34,7 +34,7 @@ The next step is to let a pull request merge itself when every check passes. Thr
 - GitHub sends no security alerts for Actions that are pinned to a commit SHA, so a fixed Action can wait up to a month.
 - Both new jobs also use live registries. npm looks up the packages that a removed override releases, and the image installs its runtime packages from PyPI. A new release elsewhere can make either job fail on a pull request that did not cause it.
 - An override that a newer release of the parent package makes unnecessary stays until `package-lock.json` has that release.
-- npm counts the affected copies of a package, not the copies each advisory affects. When another copy of the same package is vulnerable, the check can judge an override wrongly in either direction.
+- When removing the override moves a vulnerable copy or changes its version, the check keeps the override although it may no longer be needed.
 - `container-image` builds for amd64 only. A release also builds for arm64, so a package without an arm64 wheel still fails there first.
 - The CI pin refresh takes new releases without a wait. It needs one before its pull requests can merge themselves.
 - Nothing repairs a stale `uv.lock` automatically. Run `make lock` and commit the result.

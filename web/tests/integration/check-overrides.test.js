@@ -55,7 +55,7 @@ function runChecker({
     temporary = fork,
     fix = false,
     leftover = null,
-    otherCopy = false,
+    copies = null,
     second = null,
     conflict = null,
     rawReport = null,
@@ -87,7 +87,7 @@ function runChecker({
           }
         : { overrides: { braces: "3.0.3", ...(second && { glob: "15.0.14" }) } };
     writeFileSync(join(root, "package.json"), JSON.stringify(manifest));
-    writeFileSync(join(root, "package-lock.json"), "{}");
+    writeFileSync(join(root, "package-lock.json"), JSON.stringify({ packages: {} }));
     mkdirSync(join(root, "config"));
     const policy = {
         npm_override_dev_dependencies: temporary ? ["braces"] : [],
@@ -120,7 +120,17 @@ if (conflict === "always" || (conflict === "trial" && !manifest.overrides?.brace
     console.error("npm error code ERESOLVE");
     process.exit(1);
 }
-if (process.argv[2] !== "audit") process.exit(0);
+// OVERRIDE_TEST_COPIES lists the vulnerable braces copies with the override and without it.
+// Each value is a version, then an optional source.
+const copies = JSON.parse(process.env.OVERRIDE_TEST_COPIES)?.[manifest.overrides?.braces ? 0 : 1];
+if (process.argv[2] !== "audit") {
+    const packages = Object.entries(copies ?? { "node_modules/braces": "3.0.2" }).map(([path, copy]) => {
+        const [version, resolved = "fork"] = copy.split(" ");
+        return [path, { version, resolved }];
+    });
+    fs.writeFileSync("package-lock.json", JSON.stringify({ packages: Object.fromEntries(packages) }));
+    process.exit(0);
+}
 const fixed = process.env.OVERRIDE_TEST_FIXED === "true" && !manifest.devDependencies?.braces;
 const vulnerable = !fixed && !manifest.overrides?.braces;
 if (process.env.OVERRIDE_TEST_RAW) {
@@ -129,10 +139,7 @@ if (process.env.OVERRIDE_TEST_RAW) {
 }
 const advisory = (id, source, severity) => ({ source, severity, url: \`https://github.com/advisories/\${id}\` });
 const vulnerabilities = {};
-const nodes = [
-    ...(process.env.OVERRIDE_TEST_OTHER_COPY === "true" ? ["node_modules/other/node_modules/braces"] : []),
-    ...(vulnerable ? ["node_modules/braces"] : []),
-];
+const nodes = copies ? Object.keys(copies) : vulnerable ? ["node_modules/braces"] : [];
 if (nodes.length > 0) {
     vulnerabilities.braces = { name: "braces", nodes, via: [advisory("GHSA-GRV7-FG5C-XMJG", 2, "high")], fixAvailable: false };
 }
@@ -158,7 +165,7 @@ process.exit(Object.keys(vulnerabilities).length > 0 ? 1 : 0);
             OVERRIDE_TEST_BLOCKED: String(blocked),
             OVERRIDE_TEST_FIXED: String(upstreamFixed),
             OVERRIDE_TEST_LEFTOVER: leftover ?? "",
-            OVERRIDE_TEST_OTHER_COPY: String(otherCopy),
+            OVERRIDE_TEST_COPIES: JSON.stringify(copies),
             OVERRIDE_TEST_SECOND: second ?? "",
             OVERRIDE_TEST_CONFLICT: conflict ?? "",
             OVERRIDE_TEST_RAW: rawReport ?? "",
@@ -275,18 +282,23 @@ it.each(UNRELATED_FINDINGS)("keeps a needed override despite $label", ({ label: 
     expectOverridesKept(runChecker({ ...options, fix: true }));
 });
 
+const NESTED = "node_modules/other/node_modules/braces";
+const OTHER = { [NESTED]: "3.0.2" };
+
 it.each([
-    { label: "no exception", exceptions: [] },
-    {
-        label: "a reviewed exception",
-        exceptions: [deepmergeException({ id: "GHSA-grv7-fg5c-xmjg", package: "braces" })],
-    },
-])("keeps an override that protects one of two copies, with $label", ({ exceptions }) => {
-    expectOverridesKept(runChecker({ otherCopy: true, exceptions, fix: true }));
+    { label: "adds a copy", without: { ...OTHER, "node_modules/braces": "3.0.2" } },
+    { label: "moves a copy", without: { "node_modules/braces": "3.0.2" } },
+    { label: "downgrades a copy", without: { [NESTED]: "3.0.1" } },
+    { label: "replaces a patched fork", without: { [NESTED]: "3.0.2 registry" } },
+])("keeps an override when removing it $label, reviewed or not", ({ without }) => {
+    const reviewed = deepmergeException({ id: "GHSA-grv7-fg5c-xmjg", package: "braces" });
+    for (const exceptions of [[], [reviewed]]) {
+        expectOverridesKept(runChecker({ copies: [OTHER, without], exceptions, fix: true }));
+    }
 });
 
-it("removes an override when another copy has the advisory either way", () => {
-    const { result } = runChecker({ otherCopy: true, upstreamFixed: true });
+it("finds a stale override when the same copies are vulnerable either way", () => {
+    const { result } = runChecker({ copies: [OTHER, OTHER] });
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("All overrides are stale");
 });
@@ -320,8 +332,8 @@ it.each([
     { label: "starts from the lockfile", fork: false },
     { label: "ignores the lockfile while a temporary fork is installed", fork: true },
 ])("$label", ({ fork }) => {
-    const { calls } = runChecker({ fork });
-    expect(calls.map(({ lock }) => lock)).toEqual(calls.map(() => !fork));
+    const installs = runChecker({ fork }).calls.filter(({ command }) => command !== "audit");
+    expect(installs.map(({ lock }) => lock)).toEqual(installs.map(() => !fork));
 });
 
 /** @param {ReturnType<typeof runChecker>} run */

@@ -7,8 +7,9 @@
  * directory, runs `npm install --package-lock-only`, then lists the npm audit
  * findings through scripts/ci/run_npm_audit.py. It does this once with every
  * override in place and again with overrides removed. An override is stale when
- * removing it adds no advisory and no affected copy of a package. Reviewed
- * exceptions play no part, because both runs list every finding. Temporary dev
+ * removing it adds no advisory and no affected copy. A copy is an install path
+ * with its version and source, so the override stays when a copy moves, changes
+ * version, or stops coming from a patched fork. Reviewed exceptions play no part, because both runs list every finding. Temporary dev
  * dependencies listed in config/security_audit.json are removed alongside their
  * overrides.
  *
@@ -164,8 +165,18 @@ const testWithout = (overridesToRemove) => {
         process.exit(1);
     }
 
+    const { packages } = JSON.parse(readFileSync(join(tmp, "package-lock.json"), "utf8"));
     cleanup();
-    return { phase: "audit", findings: JSON.parse(output.toString()) };
+    const advisories = Object.entries(JSON.parse(output.toString()));
+    const copy = (path) => `${path}@${packages[path].version} ${packages[path].resolved}`;
+    return {
+        phase: "audit",
+        advisories: advisories.map(([advisory]) => advisory),
+        affected: advisories.flatMap(([advisory, paths]) => [
+            advisory,
+            ...paths.map((path) => `${advisory} ${copy(path)}`),
+        ]),
+    };
 };
 
 /* ------------------------------------------------------------------ */
@@ -191,18 +202,14 @@ try {
 /* ------------------------------------------------------------------ */
 const baseline = testWithout([]);
 requireValidInstall(baseline, { allowConflict: false });
-const remaining = Object.keys(baseline.findings);
-if (remaining.length > 0) {
+if (baseline.advisories.length > 0) {
     console.log("npm audit reports these advisories with every override in place. They keep an");
     console.log("override only when removing it adds affected copies:");
-    console.log(`${remaining.map((finding) => `  ${finding}`).join("\n")}\n`);
+    console.log(`${baseline.advisories.map((advisory) => `  ${advisory}`).join("\n")}\n`);
 }
 
 const isStale = (result) =>
-    result.phase === "audit" &&
-    Object.entries(result.findings).every(
-        ([finding, copies]) => copies <= (baseline.findings[finding] ?? 0),
-    );
+    result.phase === "audit" && result.affected.every((entry) => baseline.affected.includes(entry));
 
 /* ------------------------------------------------------------------ */
 /* 2. Try removing ALL overrides at once (fast path)                   */

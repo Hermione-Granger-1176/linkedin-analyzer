@@ -651,7 +651,7 @@ def test_main_reports_errors(
 def test_main_lists_findings_without_judging_them(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """List every advisory with its affected installs, whatever the exceptions say."""
+    """List every advisory with its affected install paths, whatever the exceptions say."""
     payload: dict[str, object] = {
         "vulnerabilities": {
             "left-pad": {
@@ -672,7 +672,10 @@ def test_main_lists_findings_without_judging_them(
     )
 
     assert run_npm_audit.main(["--findings-json"]) == 0
-    assert json.loads(capsys.readouterr().out) == {"left-pad high 1": 2, "right-pad low 2": 1}
+    assert json.loads(capsys.readouterr().out) == {
+        "left-pad high 1": ["node_modules/left-pad", "node_modules/a/node_modules/left-pad"],
+        "right-pad low 2": [],
+    }
 
 
 @pytest.mark.parametrize(

@@ -303,16 +303,18 @@ def test_the_dependency_merge_acts_only_on_the_commit_it_checked() -> None:
     assert '"$PULL/update-branch" -f expected_head_sha="$SHA"' in finish["run"]
 
 
-def test_the_pin_refresh_puts_its_version_changes_in_the_commit_message() -> None:
-    """The dependency merge reads them there."""
+def test_the_pin_refresh_reads_its_key_on_main_and_names_its_version_changes() -> None:
+    """The dependency merge reads the version changes in the commit message."""
     workflow = yaml.safe_load(
         (WORKFLOWS_DIR / "refresh-action-shas.yml").read_text(encoding="utf-8")
     )
-    steps = {step["name"]: step for step in workflow["jobs"]["refresh"]["steps"]}
+    refresh = workflow["jobs"]["refresh"]
+    steps = {step["name"]: step for step in refresh["steps"]}
     action = yaml.safe_load(
         (ACTIONS_DIR / "verified-commit" / "action.yml").read_text(encoding="utf-8")
     )
 
+    assert refresh["environment"] == "dependency-updates"
     assert steps["Update CI pins"]["id"] == "pins"
     commit = steps["Commit changes with verified commit"]["with"]
     assert commit["commit-body"] == "${{ steps.pins.outputs.updates }}"
@@ -330,8 +332,9 @@ def test_each_app_in_the_dependency_merge_has_one_role() -> None:
 
     assert workflow["permissions"] == {}
     assert set(jobs["choose"]["permissions"].values()) == {"read"}
-    assert {name for name, job in jobs.items() if "environment" in job} == {"approve"}
-    assert jobs["approve"]["environment"] == repo_audit.APPROVAL_ENVIRONMENT_NAME
+    environments = {name: job["environment"] for name, job in jobs.items() if "environment" in job}
+    assert environments == {"approve": "dependency-approval", "merge": "dependency-updates"}
+    assert set(environments.values()) == set(repo_audit.MAIN_ONLY_ENVIRONMENTS)
     assert jobs["approve"]["if"] == "needs.choose.outputs.action == 'merge'"
     assert " ".join(jobs["merge"]["if"].split()) == (
         "!cancelled() && (needs.approve.result == 'success' || "

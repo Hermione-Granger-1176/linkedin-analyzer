@@ -57,43 +57,59 @@ def test_retry_rejects_empty_budget_and_propagates_final_error() -> None:
         pins.retry(lambda: (_ for _ in ()).throw(RuntimeError("final")), attempts=1)
 
 
-def _release(tag: str, day: int, **fields: bool) -> dict[str, object]:
-    """Return a stable release published on a day in December 2026."""
-    published = f"2026-12-{day:02}T12:00:00Z"
-    flags = {"draft": False, "prerelease": False, **fields}
-    return {"tag_name": tag, "published_at": published, **flags}
-
-
-def test_github_release_version_skips_young_and_unstable_releases(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("current", "expected"),
+    [("6.0.0", "6.10.0"), ("6.9.0", "6.10.0"), ("6.10.1", "6.10.1")],
+)
+def test_newest_version_skips_young_releases_and_never_goes_back(
+    current: str, expected: str
 ) -> None:
-    """Read the newest stable release that is old enough through an authenticated request."""
-    requests: list[Request] = []
+    """Versions compare as numbers, and a pin that is already newer stays."""
     releases = [
-        _release("v6.3.0", 20),
-        _release("v6.2.0-rc.1", 9),
-        _release("v6.2.0", 8, prerelease=True),
-        _release("v6.1.9", 7, draft=True),
-        _release("v6.1.2", 6),
-        _release("v6.1.1", 1),
+        ("v6.11.0", "2026-12-20T00:00:00Z"),
+        ("v6.10.0", "2026-12-19T23:59:59Z"),
+        ("v6.9.0", "2026-12-01T00:00:00Z"),
+        ("v7.0.0-rc.1", "2026-12-01T00:00:00Z"),
+        ("modified", "2026-12-01T00:00:00Z"),
     ]
+    cutoff = datetime(2026, 12, 20, tzinfo=UTC)
+    assert pins.newest_version(current, releases, before=cutoff) == expected
 
-    def fake_urlopen(request: Request, timeout: float) -> Response:
-        requests.append(request)
+
+def test_release_lists_come_from_github_and_npm(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GitHub drafts and prereleases are left out. npm lists publication times by version."""
+    published = "2026-12-01T00:00:00Z"
+    stable = {"tag_name": "v6.0.0", "published_at": published, "draft": False, "prerelease": False}
+    payloads: dict[str, object] = {
+        "https://api.github.com/repos/owner/tool/releases": [
+            stable,
+            stable | {"draft": True},
+            stable | {"prerelease": True},
+        ],
+        "https://registry.npmjs.org/@scope/tool": {"time": {"1.2.0": published}},
+    }
+
+    def fake_urlopen(request: Request | str, timeout: float) -> Response:
         assert timeout == 15
-        return Response(releases)
+        if isinstance(request, str):
+            return Response(payloads[request])
+        assert request.get_header("Authorization") == "Bearer secret"
+        return Response(payloads[request.full_url])
 
     monkeypatch.setattr(pins, "urlopen", fake_urlopen)
-    cutoff = datetime(2026, 12, 20, tzinfo=UTC)
+    assert pins.github_releases("owner/tool", token="secret") == [("v6.0.0", published)]
+    assert pins.npm_releases("@scope/tool") == [("1.2.0", published)]
 
-    version = pins.github_release_version("owner/tool", published_before=cutoff, token="secret")
-    assert version == "6.1.2"
-    assert requests[0].full_url.endswith("/repos/owner/tool/releases")
-    assert requests[0].get_header("Authorization") == "Bearer secret"
 
-    releases[:] = [_release("latest", 1)]
-    with pytest.raises(ValueError, match="no stable release of owner/tool"):
-        pins.github_release_version("owner/tool", published_before=cutoff, token="secret")
+def test_installed_versions_needs_a_hook_revision(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Fails when the pre-commit configuration does not name the hook repository."""
+    config = tmp_path / ".pre-commit-config.yaml"
+    config.write_text("repos: []\n", encoding="utf-8")
+    monkeypatch.setattr(pins, "PRE_COMMIT_PATH", config)
+    with pytest.raises(ValueError, match="no pre-commit-hooks revision"):
+        pins.installed_versions()
 
 
 def test_locked_playwright_version_reads_exact_package(tmp_path: Path) -> None:
@@ -242,7 +258,7 @@ def test_main_updates_every_pin_and_reports_the_version_changes(
 ) -> None:
     """Every pin moves to a release older than the cooldown, in the wording of Dependabot.
 
-    A run that also pins an Action's tag reports nothing, because a tag has no cooldown.
+    A run that also pins an Action's tag reports nothing, because a tag shows no release date.
     """
     lock = tmp_path / "package-lock.json"
     pre_commit = tmp_path / ".pre-commit-config.yaml"
@@ -263,17 +279,14 @@ def test_main_updates_every_pin_and_reports_the_version_changes(
     )
     workflow.write_text(f"      - uses: actions/checkout@{'a' * 40}\n")
     commands: list[list[str]] = []
-    cutoffs: list[datetime] = []
+    old, young = (
+        (datetime.now(UTC) - timedelta(days=7, minutes=sign)).isoformat() for sign in (1, -1)
+    )
 
     def fake_run(command: list[str], *, check: bool) -> None:
         assert check
         commands.append(command)
         write_lock("1.62.0")
-
-    def fake_release(_repo: str, *, published_before: datetime, token: str) -> str:
-        assert token == "token"
-        cutoffs.append(published_before)
-        return "6.0.0"
 
     monkeypatch.setenv("GH_TOKEN", "token")
     monkeypatch.setenv("GITHUB_OUTPUT", str(output))
@@ -281,7 +294,10 @@ def test_main_updates_every_pin_and_reports_the_version_changes(
     monkeypatch.setattr(pins, "PRE_COMMIT_PATH", pre_commit)
     monkeypatch.setattr(pins, "MAKEFILE_PATH", makefile)
     monkeypatch.setattr(pins.subprocess, "run", fake_run)
-    monkeypatch.setattr(pins, "github_release_version", fake_release)
+    monkeypatch.setattr(pins, "npm_releases", lambda _package: [("1.62.0", old), ("1.63.0", young)])
+    monkeypatch.setattr(
+        pins, "github_releases", lambda _repo, **_kwargs: [("v6.0.0", old), ("v6.1.0", young)]
+    )
     monkeypatch.setattr(pins, "registry_digest", lambda _image: DIGEST)
     monkeypatch.setattr(pins.refresh_action_shas, "WORKFLOW_ROOTS", (tmp_path,))
     monkeypatch.setattr(
@@ -290,16 +306,8 @@ def test_main_updates_every_pin_and_reports_the_version_changes(
 
     assert pins.main(["--npm", "my-npm"]) == 0
 
-    assert timedelta(days=7) <= datetime.now(UTC) - cutoffs[0] < timedelta(days=7, minutes=1)
     assert commands == [
-        [
-            "my-npm",
-            "install",
-            "--package-lock-only",
-            "--save-dev",
-            "@playwright/test@latest",
-            f"--before={cutoffs[0].isoformat()}",
-        ]
+        ["my-npm", "install", "--package-lock-only", "--save-dev", "@playwright/test@1.62.0"]
     ]
     assert capsys.readouterr().out.splitlines() == [
         f"Updated {path}" for path in sorted([pre_commit, makefile])

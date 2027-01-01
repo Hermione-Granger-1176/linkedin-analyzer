@@ -12,7 +12,7 @@ Branch protection on `main` requires one approval from someone other than the la
 
 - `merge-dependency-prs.yml` merges a pull request from Dependabot or the CI pin refresh when nobody else pushed to it, no major version changes, and every check passes. Every other pull request waits for a person. The exact rules are in [CI and repository automation](../ci.md#dependency-pull-requests-that-merge-themselves).
 - A new GitHub App gives the approval and does nothing else. The primary App updates branches and merges. Each App has one job, so the name on a pull request shows what happened.
-- The approvals App's key is in an environment that only `main` can use. A workflow on any other branch cannot read it, even one that an App pushed.
+- The keys of the three Apps that open, approve, and merge these pull requests are in two environments that only `main` can use. A workflow on any other branch cannot act as one of those Apps. The approvals App has its own environment, so the list of its uses holds only approvals.
 - The workflow starts when other workflows finish, and GitHub takes it from `main` for those runs. It does not check out a pull request or read anything from the event.
 - The CI pin refresh waits 7 days after a Playwright or hook release, as Dependabot's scheduled updates do, and its commit message lists each version change.
 
@@ -27,7 +27,6 @@ Branch protection on `main` requires one approval from someone other than the la
 
 - No person reads an update that passes. A bad release that CI does not catch reaches `main`, and the web app with it.
 - Security updates do not wait 7 days, so one can merge minutes after its release.
-- The keys of the primary App and the escalation App are repository secrets, which a workflow on any branch can read. Someone who can push a branch could use them to open or change a pull request as one of those Apps, and it would merge itself. Moving both keys into environments that only `main` can use would close that.
 - One failed update holds back the whole group it is in.
 - A failed pull request gets every later commit of `main`, so it can pass and merge without a change of its own when the cause was on `main`.
 - Updates of 0.x packages merge themselves, although such a release may break compatibility.

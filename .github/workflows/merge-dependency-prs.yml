@@ -44,7 +44,7 @@ jobs:
           set -o pipefail
           make ci-choose-dependency-pr | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # Only main can use the environment that holds the approvals App's key.
+  # Only main can use the environments that hold the keys of the two Apps.
   approve:
     name: Approve
     needs: choose
@@ -79,6 +79,7 @@ jobs:
       needs.choose.outputs.action == 'update')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    environment: dependency-updates
     steps:
       - name: Create primary token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3

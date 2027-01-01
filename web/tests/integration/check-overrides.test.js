@@ -211,7 +211,6 @@ it.each([
         return;
     }
     expect(result.stdout).toContain("still needed (audit failure)");
-    // One install and audit with the override in place, then two trials without it.
     expect(calls).toEqual(
         Array.from({ length: 3 }, () => [
             { command: "install", config },
@@ -226,7 +225,6 @@ it.each([false, true])("detects upstream fix=%s without the temporary fork", (up
     expect(result.stdout).toContain(
         upstreamFixed ? "All overrides are stale" : "still needed (audit failure)",
     );
-    // The first install and audit keep the override. The trials after them remove it.
     expect(calls[0].manifest).toEqual(manifest);
     for (const call of calls.slice(2)) {
         expect(call.manifest.overrides).toBeUndefined();
@@ -263,8 +261,6 @@ it("removes the temporary fork and its maintenance entry only when fixing a stal
     });
 });
 
-// npm reports the leftover advisory with and without the override, so neither it nor
-// an exception for it says anything about the override.
 const UNRELATED_FINDINGS = [
     { label: "an unreviewed advisory", leftover: LEFTOVER },
     { label: "a reviewed advisory", leftover: LEFTOVER, exceptions: [deepmergeException()] },

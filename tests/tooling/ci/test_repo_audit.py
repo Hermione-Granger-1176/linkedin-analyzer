@@ -28,7 +28,9 @@ ACTIONS_PERMISSIONS_PATH = f"{REPO_PATH}/actions/permissions"
 SELECTED_ACTIONS_PATH = f"{ACTIONS_PERMISSIONS_PATH}/selected-actions"
 PYPI_ENVIRONMENT_PATH = f"{REPO_PATH}/environments/{repo_audit.PYPI_ENVIRONMENT_NAME}"
 DEPLOYMENT_POLICIES_PATH = f"{PYPI_ENVIRONMENT_PATH}/deployment-branch-policies"
-APPROVAL_ENVIRONMENT_PATH = f"{REPO_PATH}/environments/{repo_audit.APPROVAL_ENVIRONMENT_NAME}"
+APPROVAL_ENVIRONMENT_PATH = f"{REPO_PATH}/environments/dependency-approval"
+UPDATES_ENVIRONMENT_PATH = f"{REPO_PATH}/environments/dependency-updates"
+UPDATES_POLICIES_PATH = f"{UPDATES_ENVIRONMENT_PATH}/deployment-branch-policies"
 APPROVAL_POLICIES_PATH = f"{APPROVAL_ENVIRONMENT_PATH}/deployment-branch-policies"
 RULESETS_PATH = f"{REPO_PATH}/rulesets"
 RULESET_DETAIL_PATH = f"{RULESETS_PATH}/42"
@@ -74,8 +76,8 @@ HEALTHY_DEPLOYMENT_POLICIES = {
         for entry in sorted(repo_audit.EXPECTED_PYPI_DEPLOYMENT_POLICIES)
     ]
 }
-HEALTHY_APPROVAL_ENVIRONMENT = {"deployment_branch_policy": SELECTED_REFS_POLICY}
-HEALTHY_APPROVAL_POLICIES = {"branch_policies": [{"type": "branch", "name": "main"}]}
+HEALTHY_MAIN_ONLY_ENVIRONMENT = {"deployment_branch_policy": SELECTED_REFS_POLICY}
+HEALTHY_MAIN_ONLY_POLICIES = {"branch_policies": [{"type": "branch", "name": "main"}]}
 HEALTHY_PYPI_ENVIRONMENT = {
     "can_admins_bypass": repo_audit.EXPECTED_PYPI_CAN_ADMINS_BYPASS,
     "deployment_branch_policy": SELECTED_REFS_POLICY,
@@ -141,8 +143,6 @@ def _runner(
     selected_actions: object = None,
     pypi_environment: object = None,
     deployment_policies: object = None,
-    approval_environment: object = None,
-    approval_policies: object = None,
     rulesets: object = None,
     ruleset_detail: object = None,
 ) -> FakeGh:
@@ -164,14 +164,7 @@ def _runner(
                 _response(deployment_policies, HEALTHY_DEPLOYMENT_POLICIES),
             ),
             (has(PYPI_ENVIRONMENT_PATH), _response(pypi_environment, HEALTHY_PYPI_ENVIRONMENT)),
-            (
-                has(APPROVAL_POLICIES_PATH),
-                _response(approval_policies, HEALTHY_APPROVAL_POLICIES),
-            ),
-            (
-                has(APPROVAL_ENVIRONMENT_PATH),
-                _response(approval_environment, HEALTHY_APPROVAL_ENVIRONMENT),
-            ),
+            *MAIN_ONLY_ENVIRONMENT_ROUTES,
             (has(PROTECTION_PATH), _response(protection, HEALTHY_PROTECTION)),
             (has(VARIABLES_PATH), _response(variables, HEALTHY_VARIABLES)),
             (has(SECRETS_PATH), _response(secrets, HEALTHY_SECRETS)),
@@ -187,6 +180,14 @@ def _response(payload: object, healthy: object) -> object:
     if isinstance(payload, Exception):
         return payload
     return completed_process(0, json.dumps(payload))
+
+
+MAIN_ONLY_ENVIRONMENT_ROUTES = [
+    (has(APPROVAL_POLICIES_PATH), _response(None, HEALTHY_MAIN_ONLY_POLICIES)),
+    (has(APPROVAL_ENVIRONMENT_PATH), _response(None, HEALTHY_MAIN_ONLY_ENVIRONMENT)),
+    (has(UPDATES_POLICIES_PATH), _response(None, HEALTHY_MAIN_ONLY_POLICIES)),
+    (has(UPDATES_ENVIRONMENT_PATH), _response(None, HEALTHY_MAIN_ONLY_ENVIRONMENT)),
+]
 
 
 def _audit(**kwargs: object) -> list[str]:
@@ -215,6 +216,8 @@ def test_every_audited_setting_is_read_from_the_api() -> None:
         DEPLOYMENT_POLICIES_PATH,
         APPROVAL_ENVIRONMENT_PATH,
         APPROVAL_POLICIES_PATH,
+        UPDATES_ENVIRONMENT_PATH,
+        UPDATES_POLICIES_PATH,
         RULESETS_PATH,
         RULESET_DETAIL_PATH,
     }
@@ -334,8 +337,7 @@ def test_a_non_default_branch_is_audited_under_its_own_name() -> None:
             (has(ACTIONS_PERMISSIONS_PATH), _response(None, HEALTHY_ACTIONS_PERMISSIONS)),
             (has(DEPLOYMENT_POLICIES_PATH), _response(None, HEALTHY_DEPLOYMENT_POLICIES)),
             (has(PYPI_ENVIRONMENT_PATH), _response(None, HEALTHY_PYPI_ENVIRONMENT)),
-            (has(APPROVAL_POLICIES_PATH), _response(None, HEALTHY_APPROVAL_POLICIES)),
-            (has(APPROVAL_ENVIRONMENT_PATH), _response(None, HEALTHY_APPROVAL_ENVIRONMENT)),
+            *MAIN_ONLY_ENVIRONMENT_ROUTES,
             (has(f"{REPO_PATH}/branches/release/protection"), _response(None, HEALTHY_PROTECTION)),
             (has(VARIABLES_PATH), _response(None, HEALTHY_VARIABLES)),
             (has(SECRETS_PATH), _response(None, HEALTHY_SECRETS)),
@@ -495,20 +497,27 @@ def test_pypi_deployment_ref_drift_is_reported() -> None:
     ]
 
 
-@pytest.mark.parametrize(
-    "policy", [None, {"protected_branches": True, "custom_branch_policies": False}]
-)
-def test_an_approval_environment_without_its_own_branch_list_is_reported(policy: object) -> None:
-    """Only a list of selected branches limits the approvals App's key to main."""
-    findings = _audit(approval_environment={"deployment_branch_policy": policy})
-    assert findings == ["dependency-approval is not limited to selected branches"]
+@pytest.mark.parametrize("name", ["dependency-approval", "dependency-updates"])
+def test_an_environment_open_to_other_branches_is_reported(name: str) -> None:
+    """Only a list that holds main alone keeps an App's key from every other branch."""
+    policies = {"branch_policies": [{"type": "branch", "name": "dependabot/**"}]}
+    for policy in (None, {"protected_branches": True, "custom_branch_policies": False}):
+        assert repo_audit.audit_main_only_environment(
+            name, {"deployment_branch_policy": policy}, None
+        ) == [f"{name} is not limited to selected branches"]
 
-
-def test_another_branch_in_the_approval_environment_is_reported() -> None:
-    """A second branch could read the approvals App's key."""
-    branches = [{"type": "branch", "name": name} for name in ("main", "dependabot/**")]
-    findings = _audit(approval_policies={"branch_policies": branches})
-    assert findings == ["unexpected dependency-approval deployment refs: branch dependabot/**"]
+    runner = _runner()
+    runner.routes.insert(
+        0,
+        (
+            has(f"{REPO_PATH}/environments/{name}/deployment-branch-policies"),
+            _response(policies, None),
+        ),
+    )
+    assert repo_audit.audit_repo_settings(repo=REPO, run_fn=runner) == [
+        f"missing {name} deployment refs: branch main",
+        f"unexpected {name} deployment refs: branch dependabot/**",
+    ]
 
 
 def test_pypi_deployment_policies_are_only_fetched_when_they_exist() -> None:
@@ -790,9 +799,15 @@ def test_a_missing_variable_is_reported() -> None:
 
 def test_a_missing_secret_is_reported() -> None:
     """A missing repository secret is reported by name."""
-    assert _audit(secrets={"secrets": []}) == [
-        "missing repository secrets: "
-        "APP_PRIVATE_KEY, AUDIT_APP_PRIVATE_KEY, ESCALATION_APP_PRIVATE_KEY"
+    assert _audit(secrets={"secrets": []}) == ["missing repository secrets: AUDIT_APP_PRIVATE_KEY"]
+
+
+def test_a_key_that_belongs_in_an_environment_is_reported() -> None:
+    """A repository secret is open to workflows on every branch."""
+    keys = ("APPROVAL_APP_PRIVATE_KEY", "APP_PRIVATE_KEY", "ESCALATION_APP_PRIVATE_KEY")
+    names = ("AUDIT_APP_PRIVATE_KEY", "UNRELATED", *keys)
+    assert _audit(secrets={"secrets": [{"name": name} for name in names]}) == [
+        f"{key} is a repository secret, which every branch can read" for key in keys
     ]
 
 
@@ -854,8 +869,7 @@ def test_every_drifted_setting_is_reported_in_one_pass() -> None:
     assert findings == [
         "default branch is 'master' instead of 'main'",
         "main branch protection does not require signed commits",
-        "missing repository secrets: "
-        "APP_PRIVATE_KEY, AUDIT_APP_PRIVATE_KEY, ESCALATION_APP_PRIVATE_KEY",
+        "missing repository secrets: AUDIT_APP_PRIVATE_KEY",
     ]
 
 

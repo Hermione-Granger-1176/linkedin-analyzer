@@ -16,6 +16,8 @@ from scripts.ci.repo_audit import EXPECTED_REQUIRED_CHECKS
 from scripts.ci.workflow_helpers import append_github_output
 from scripts.gh import gh_runner
 from scripts.gh.gh_runner import GhError
+from scripts.gh.pr_commands import CheckRow, check_rows
+from scripts.gh.pr_rest import status_check_rollup
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -25,10 +27,10 @@ DEPENDABOT = "dependabot[bot]"
 ESCALATION_APP = "harryp1176[bot]"
 PRIMARY_APP = "hermione1176[bot]"
 OPENERS = frozenset({DEPENDABOT, ESCALATION_APP})
-PASSED = frozenset({"success", "neutral", "skipped"})
+ACTIVITY_LIMIT = 100
 
 DEPENDENCY_ENTRY = re.compile(r"^- dependency-name: ", re.MULTILINE)
-VERSION_CHANGE = re.compile(r"^(?:Bumps|Updates) .* from (\S+) to (\S+?)\.?$", re.MULTILINE)
+VERSION_CHANGE = re.compile(r"^(?:Bumps|Updates) (.*) from (\S+) to (\S+?)\.?$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -39,10 +41,14 @@ class Verdict:
     reason: str
 
 
-def _major(version: str) -> str:
-    """Return the major version, or ``digest`` for a backquoted image digest."""
+def _major(name: str, version: str) -> str | None:
+    """Return the major version, or None when the version does not show it.
+
+    Dependabot backquotes a hash. For a Docker image it is the digest behind an unchanged
+    tag. For a GitHub Action, whose name holds a slash, it can hide a major.
+    """
     if version.startswith("`"):
-        return "digest"
+        return None if "/" in name else "digest"
     return re.split(r"[.-]", version.removeprefix("v"))[0]
 
 
@@ -54,38 +60,20 @@ def holds_no_major(message: str) -> bool:
     """
     changes = VERSION_CHANGE.findall(message)
     return len(changes) >= max(1, len(DEPENDENCY_ENTRY.findall(message))) and all(
-        _major(old) == _major(new) for old, new in changes
+        _major(name, old) == _major(name, new) is not None for name, old, new in changes
     )
 
 
-def judge_checks(results: dict[str, str]) -> Verdict:
-    """Judge the checks of one commit, given each check's conclusion or ``pending``."""
-    failed = sorted(name for name, result in results.items() if result not in PASSED | {"pending"})
+def judge_checks(rows: list[CheckRow]) -> Verdict:
+    """Judge every check run and commit status of one commit, required or not."""
+    failed = sorted(row.name for row in rows if row.bucket in {"fail", "cancel"})
     if failed:
         return Verdict("leave", "failed: " + ", ".join(failed))
-    pending = sorted(
-        {name for name, result in results.items() if result == "pending"}
-        | (EXPECTED_REQUIRED_CHECKS - results.keys())
-    )
-    if pending:
-        return Verdict("wait", "not finished: " + ", ".join(pending))
-    return Verdict("merge", f"{len(results)} checks finished and none failed")
-
-
-def _fetch_checks(repo: str, sha: str) -> dict[str, str]:
-    """Return every check run and commit status on a commit, required or not.
-
-    Of two check runs with the same name, one that stops the merge wins.
-    """
-    commit = f"repos/{repo}/commits/{sha}"
-    results: dict[str, str] = {}
-    for run in gh_runner.rest_pages(f"{commit}/check-runs", items_key="check_runs"):
-        result = run["conclusion"] if run["status"] == "completed" else "pending"
-        if results.get(run["name"], "success") in PASSED:
-            results[run["name"]] = result
-    for status in gh_runner.rest_pages(f"{commit}/status", items_key="statuses"):
-        results[f"{status['context']} (status)"] = status["state"]
-    return results
+    pending = {row.name for row in rows if row.bucket == "pending"}
+    missing = EXPECTED_REQUIRED_CHECKS - {row.name for row in rows}
+    if pending or missing:
+        return Verdict("wait", "not finished: " + ", ".join(sorted(pending | missing)))
+    return Verdict("merge", f"{len(rows)} checks finished and none failed")
 
 
 def _stranger_pushed(repo: str, pull: dict[str, Any]) -> str | None:
@@ -94,14 +82,13 @@ def _stranger_pushed(repo: str, pull: dict[str, Any]) -> str | None:
     Reads GitHub's record of pushes to the branch. Only the account that opened the pull
     request and the primary App may be in it.
     """
-    branch = pull["head"]["ref"]
-    pushes = [
-        push
-        for push in gh_runner.rest(
-            f"repos/{repo}/activity", fields={"ref": f"refs/heads/{branch}", "per_page": 100}
-        )
-        if push["activity_type"] != "branch_deletion"
-    ]
+    log = gh_runner.rest(
+        f"repos/{repo}/activity",
+        fields={"ref": f"refs/heads/{pull['head']['ref']}", "per_page": ACTIVITY_LIMIT},
+    )
+    if len(log) == ACTIVITY_LIMIT:
+        return "has too many pushes to read in one request"
+    pushes = [push for push in log if push["activity_type"] != "branch_deletion"]
     pushers = {(push["actor"] or {}).get("login", "a deleted account") for push in pushes}
     others = sorted(pushers - {pull["user"]["login"], PRIMARY_APP})
     if others:
@@ -136,7 +123,7 @@ def judge(repo: str, pull: dict[str, Any]) -> Verdict:
         return Verdict("leave", f"conflicts with {BASE_BRANCH}")
     if gh_runner.rest(f"repos/{repo}/compare/{BASE_BRANCH}...{sha}")["behind_by"]:
         return Verdict("update", f"is behind {BASE_BRANCH}")
-    verdict = judge_checks(_fetch_checks(repo, sha))
+    verdict = judge_checks(check_rows(status_check_rollup(repo, sha)))
     if verdict.action == "merge" and _approved_by_an_app(repo, pull):
         return Verdict("leave", "approved, but GitHub did not merge it")
     return verdict

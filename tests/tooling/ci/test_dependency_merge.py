@@ -9,6 +9,7 @@ import pytest
 from scripts.ci import dependency_merge as merge
 from scripts.ci.repo_audit import EXPECTED_REQUIRED_CHECKS
 from scripts.gh.gh_runner import GhError
+from scripts.gh.pr_commands import CheckRow
 
 REPO = "o/r"
 SHA = "a" * 40
@@ -28,7 +29,7 @@ updated-dependencies:
   update-type: version-update:semver-minor
 ...
 """
-GREEN = dict.fromkeys(EXPECTED_REQUIRED_CHECKS, "success")
+GREEN = dict.fromkeys(EXPECTED_REQUIRED_CHECKS, "pass")
 
 
 def _group(*changes: str) -> str:
@@ -47,6 +48,7 @@ def _group(*changes: str) -> str:
         (_group("from 1.1.0 to 1.2.0", "from v6 to v7"), False),
         (_group("from 3.14-slim to 3.15-slim", "from `08a4c22` to `0f67aa5`"), True),
         (_group("from `08a4c22` to 4.0.0"), False),
+        ("Updates `actions/checkout` from `08a4c22` to `0f67aa5`", False),
         (_group("from 1.1.0 to 1.2.0") + "- dependency-name: unexplained\n", False),
         ("Updates `@playwright/test` from 1.65.2 to 1.66.1", True),
         ("Updates `pre-commit-hooks` from 6.0.0 to 7.0.0", False),
@@ -61,21 +63,22 @@ def test_a_major_or_an_unexplained_version_is_never_called_safe(
 
 
 @pytest.mark.parametrize(
-    ("results", "action", "reason"),
+    ("buckets", "action", "reason"),
     [
-        (GREEN | {"Docs": "skipped", "Vercel": "neutral"}, "merge", "none failed"),
-        (GREEN | {"Optional": "failure", "Slow": "pending"}, "leave", "failed: Optional"),
-        (GREEN | {"Optional": "cancelled"}, "leave", "failed: Optional"),
+        (GREEN | {"Docs": "skipping"}, "merge", "none failed"),
+        (GREEN | {"Optional": "fail", "Slow": "pending"}, "leave", "failed: Optional"),
+        (GREEN | {"Optional": "cancel"}, "leave", "failed: Optional"),
         (GREEN | {"Optional": "pending"}, "wait", "not finished: Optional"),
-        ({name: "success" for name in GREEN if name != "CodeQL"}, "wait", "CodeQL"),
+        ({name: "pass" for name in GREEN if name != "CodeQL"}, "wait", "CodeQL"),
         ({}, "wait", "CI result"),
     ],
 )
 def test_every_check_counts_even_when_github_does_not_require_it(
-    results: dict[str, str], action: str, reason: str
+    buckets: dict[str, str], action: str, reason: str
 ) -> None:
     """A merge needs each required check present and every check finished without failing."""
-    verdict = merge.judge_checks(results)
+    rows = [CheckRow(name, bucket, "", "") for name, bucket in buckets.items()]
+    verdict = merge.judge_checks(rows)
     assert verdict.action == action
     assert reason in verdict.reason
 
@@ -109,12 +112,18 @@ class FakeGitHub:
         self.statuses = [{"context": "Vercel", "state": "success"}]
 
     @staticmethod
-    def run(name: str, conclusion: str | None = "success") -> dict[str, Any]:
+    def run(name: str, conclusion: str | None = "success", suite: int = 1) -> dict[str, Any]:
         """Return a check run, still in progress when it has no conclusion."""
         status = "completed" if conclusion else "in_progress"
-        return {"name": name, "status": status, "conclusion": conclusion}
+        return {
+            "id": suite,
+            "name": name,
+            "status": status,
+            "conclusion": conclusion,
+            "check_suite": {"id": suite},
+        }
 
-    def rest(self, endpoint: str, *, fields: dict[str, object] | None = None) -> Any:
+    def rest(self, endpoint: str, *, fields: dict[str, object] | None = None, **_: object) -> Any:
         """Answer an endpoint that returns one object, or the activity log."""
         if endpoint == f"repos/{REPO}/activity":
             assert fields == {
@@ -133,6 +142,7 @@ class FakeGitHub:
         *,
         items_key: str | None = None,
         fields: dict[str, object] | None = None,
+        **_: object,
     ) -> list[dict[str, Any]]:
         """Answer an endpoint that returns a list."""
         if endpoint == f"repos/{REPO}/pulls":
@@ -181,6 +191,7 @@ def test_a_passing_pull_request_merges(github: FakeGitHub) -> None:
         ([_push(None)], "pushed to by a deleted account"),
         ([_push(DEPENDABOT, "b" * 40)], "does not show who pushed the head commit"),
         ([], "does not show who pushed the head commit"),
+        ([_push(DEPENDABOT)] * 100, "too many pushes"),
     ],
 )
 def test_a_push_by_anyone_else_keeps_it_open(
@@ -210,11 +221,11 @@ def test_a_branch_behind_main_is_updated_whatever_its_checks_say(github: FakeGit
 
 
 def test_a_failure_hides_behind_neither_a_status_nor_a_second_run(github: FakeGitHub) -> None:
-    """Commit statuses count, and a passing run never replaces a failing one with its name."""
+    """Commit statuses count, and so does each check suite that reuses a name."""
     github.statuses = [{"context": "Vercel", "state": "error"}]
-    assert merge.judge(REPO, _pull()).reason == "failed: Vercel (status)"
+    assert merge.judge(REPO, _pull()).reason == "failed: Vercel"
     github.statuses = []
-    github.runs += [github.run("CI result", "failure"), github.run("CI result")]
+    github.runs.append(github.run("CI result", "failure", suite=2))
     assert merge.judge(REPO, _pull()).reason == "failed: CI result"
     github.runs = [github.run(name, None) for name in EXPECTED_REQUIRED_CHECKS]
     assert merge.judge(REPO, _pull()).action == "wait"

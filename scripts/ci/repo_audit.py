@@ -48,10 +48,13 @@ EXPECTED_REQUIRED_CHECKS = frozenset(
 
 # The primary App updates and merges dependency pull requests, the escalation App opens
 # the CI pin refresh pull request, and the audit App runs this check on a schedule. The
-# approvals App keeps its pair in an environment, whose contents this check cannot list.
+# audit App's key is a repository secret. The others, and the approvals App's variable,
+# are in environments, whose contents this check cannot list.
 EXPECTED_VARIABLES = frozenset({"APP_ID", "ESCALATION_APP_ID", "AUDIT_APP_ID"})
-EXPECTED_SECRETS = frozenset(
-    {"APP_PRIVATE_KEY", "ESCALATION_APP_PRIVATE_KEY", "AUDIT_APP_PRIVATE_KEY"}
+EXPECTED_SECRETS = frozenset({"AUDIT_APP_PRIVATE_KEY"})
+# A workflow on any branch can read a repository secret.
+ENVIRONMENT_SECRETS = frozenset(
+    {"APP_PRIVATE_KEY", "APPROVAL_APP_PRIVATE_KEY", "ESCALATION_APP_PRIVATE_KEY"}
 )
 
 # Platform features that no job in this repository provides. Push protection
@@ -87,8 +90,8 @@ EXPECTED_PYPI_CAN_ADMINS_BYPASS = True
 EXPECTED_PYPI_PREVENT_SELF_REVIEW = False
 EXPECTED_PYPI_DEPLOYMENT_POLICIES = frozenset({"tag v*"})
 
-APPROVAL_ENVIRONMENT_NAME = "dependency-approval"
-EXPECTED_APPROVAL_DEPLOYMENT_POLICIES = frozenset({"branch main"})
+MAIN_ONLY_ENVIRONMENTS = ("dependency-approval", "dependency-updates")
+EXPECTED_MAIN_ONLY_POLICIES = frozenset({"branch main"})
 
 RELEASE_TAG_RULESET_NAME = "Protect version tags"
 EXPECTED_RELEASE_TAG_RULESET_TARGET = "tag"
@@ -520,16 +523,16 @@ def audit_pypi_environment(
     return findings
 
 
-def audit_approval_environment(
-    payload: dict[str, object], deployment_policies: dict[str, object] | None
+def audit_main_only_environment(
+    name: str, payload: dict[str, object], deployment_policies: dict[str, object] | None
 ) -> list[str]:
-    """Audit that main is the only ref that can use the approvals App's key."""
+    """Audit that main is the only ref that can use an environment."""
     if not _uses_custom_deployment_policies(payload):
-        return [f"{APPROVAL_ENVIRONMENT_NAME} is not limited to selected branches"]
+        return [f"{name} is not limited to selected branches"]
     return _exact_match_findings(
         extract_deployment_policies(deployment_policies),
-        EXPECTED_APPROVAL_DEPLOYMENT_POLICIES,
-        f"{APPROVAL_ENVIRONMENT_NAME} deployment refs",
+        EXPECTED_MAIN_ONLY_POLICIES,
+        f"{name} deployment refs",
     )
 
 
@@ -649,8 +652,7 @@ class _RepoSettings:
     selected_actions: dict[str, object] | None
     pypi_environment: dict[str, object]
     deployment_policies: dict[str, object] | None
-    approval_environment: dict[str, object]
-    approval_policies: dict[str, object] | None
+    main_only_environments: dict[str, tuple[dict[str, object], dict[str, object] | None]]
     rulesets: list[dict[str, object]]
     protection: dict[str, object] | None
     variables: dict[str, object]
@@ -697,9 +699,9 @@ def _fetch_repo_settings(
     pypi_environment, deployment_policies = _fetch_environment(
         repo, PYPI_ENVIRONMENT_NAME, run_fn=run_fn
     )
-    approval_environment, approval_policies = _fetch_environment(
-        repo, APPROVAL_ENVIRONMENT_NAME, run_fn=run_fn
-    )
+    main_only_environments = {
+        name: _fetch_environment(repo, name, run_fn=run_fn) for name in MAIN_ONLY_ENVIRONMENTS
+    }
     rulesets = _fetch_ruleset_details(repo, run_fn=run_fn)
     protection = _fetch_protection(repo, default_branch, run_fn=run_fn)
     variables = _fetch_object(f"repos/{repo}/actions/variables", "Actions variables", run_fn=run_fn)
@@ -710,8 +712,7 @@ def _fetch_repo_settings(
         selected_actions=selected_actions,
         pypi_environment=pypi_environment,
         deployment_policies=deployment_policies,
-        approval_environment=approval_environment,
-        approval_policies=approval_policies,
+        main_only_environments=main_only_environments,
         rulesets=rulesets,
         protection=protection,
         variables=variables,
@@ -724,9 +725,8 @@ def _audit_settings(settings: _RepoSettings, *, default_branch: str) -> list[str
     findings = audit_repository(settings.repository, default_branch=default_branch)
     findings.extend(audit_actions(settings.actions_permissions, settings.selected_actions))
     findings.extend(audit_pypi_environment(settings.pypi_environment, settings.deployment_policies))
-    findings.extend(
-        audit_approval_environment(settings.approval_environment, settings.approval_policies)
-    )
+    for name, (environment, policies) in settings.main_only_environments.items():
+        findings.extend(audit_main_only_environment(name, environment, policies))
     findings.extend(audit_release_tag_rulesets(settings.rulesets))
     findings.extend(audit_protection(settings.protection, default_branch=default_branch))
     findings.extend(
@@ -736,12 +736,11 @@ def _audit_settings(settings: _RepoSettings, *, default_branch: str) -> list[str
             "repository variables",
         )
     )
+    secrets = collect_named_items(settings.secrets, "secrets")
+    findings.extend(_missing(secrets, EXPECTED_SECRETS, "repository secrets"))
     findings.extend(
-        _missing(
-            collect_named_items(settings.secrets, "secrets"),
-            EXPECTED_SECRETS,
-            "repository secrets",
-        )
+        f"{name} is a repository secret, which every branch can read"
+        for name in sorted(secrets & ENVIRONMENT_SECRETS)
     )
     return findings
 

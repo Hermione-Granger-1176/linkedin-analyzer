@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Refresh external CI tool and runtime pins that Dependabot cannot couple.
 
-Takes no Playwright or pre-commit-hooks release that is younger than ``COOLDOWN``.
+Takes no Playwright or pre-commit-hooks release that is younger than ``COOLDOWN``, and
+never moves either one back.
 """
 
 from __future__ import annotations
@@ -14,11 +15,15 @@ import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.request import Request, urlopen
 
 from scripts.ci import refresh_action_shas
 from scripts.ci.refresh_action_shas import retry
 from scripts.ci.workflow_helpers import append_github_output
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 REPO_ROOT = Path()
 MAKEFILE_PATH = REPO_ROOT / "Makefile"
@@ -39,10 +44,22 @@ SEMVER_PATTERN = re.compile(r"v?([0-9]+\.[0-9]+\.[0-9]+)")
 DIGEST_PATTERN = re.compile(r"sha256:[0-9a-f]{64}")
 
 
-def github_release_version(
-    repo: str, *, published_before: datetime, token: str, timeout: float = 15
-) -> str:
-    """Return the version of the newest stable GitHub release published before a time."""
+def newest_version(current: str, releases: Iterable[tuple[str, str]], *, before: datetime) -> str:
+    """Return the newest stable version published before a time, or the current one if newer.
+
+    Each release is a version or tag with its publication time.
+    """
+    settled = [
+        match.group(1)
+        for version, published in releases
+        if (match := SEMVER_PATTERN.fullmatch(version))
+        and datetime.fromisoformat(published) < before
+    ]
+    return max([current, *settled], key=lambda version: [int(part) for part in version.split(".")])
+
+
+def github_releases(repo: str, *, token: str, timeout: float = 15) -> list[tuple[str, str]]:
+    """Return the tag and publication time of a repository's recent stable releases."""
     request = Request(
         f"https://api.github.com/repos/{repo}/releases",
         headers={
@@ -52,16 +69,17 @@ def github_release_version(
     )
     with urlopen(request, timeout=timeout) as response:
         releases = json.load(response)
-    for release in releases:
-        match = SEMVER_PATTERN.fullmatch(release["tag_name"])
-        if (
-            match
-            and not release["draft"]
-            and not release["prerelease"]
-            and datetime.fromisoformat(release["published_at"]) < published_before
-        ):
-            return match.group(1)
-    raise ValueError(f"GitHub returned no stable release of {repo} before {published_before}")
+    return [
+        (release["tag_name"], release["published_at"])
+        for release in releases
+        if not release["draft"] and not release["prerelease"]
+    ]
+
+
+def npm_releases(package: str, *, timeout: float = 15) -> list[tuple[str, str]]:
+    """Return every published version of an npm package with its publication time."""
+    with urlopen(f"https://registry.npmjs.org/{package}", timeout=timeout) as response:
+        return list(json.load(response)["time"].items())
 
 
 def locked_playwright_version(path: Path) -> str:
@@ -138,9 +156,11 @@ def refresh_project_pins(
 def installed_versions() -> dict[str, str]:
     """Return the version of each dependency that this script updates."""
     hooks = PRE_COMMIT_HOOKS_PATTERN.search(PRE_COMMIT_PATH.read_text(encoding="utf-8"))
+    if hooks is None:
+        raise ValueError(f"{PRE_COMMIT_PATH} has no pre-commit-hooks revision")
     return {
         "@playwright/test": locked_playwright_version(PACKAGE_LOCK_PATH),
-        "pre-commit-hooks": hooks.group(2).removeprefix("v") if hooks else "unknown",
+        "pre-commit-hooks": hooks.group(2).removeprefix("v"),
     }
 
 
@@ -170,31 +190,25 @@ def main(argv: list[str] | None = None) -> int:
 
     before = installed_versions()
     cutoff = datetime.now(UTC) - COOLDOWN
-    subprocess.run(
-        [
-            args.npm,
-            "install",
-            "--package-lock-only",
-            "--save-dev",
-            "@playwright/test@latest",
-            f"--before={cutoff.isoformat()}",
-        ],
-        check=True,
+    playwright_version = newest_version(
+        before["@playwright/test"], retry(lambda: npm_releases("@playwright/test")), before=cutoff
     )
+    hooks_version = newest_version(
+        before["pre-commit-hooks"],
+        retry(lambda: github_releases("pre-commit/pre-commit-hooks", token=token)),
+        before=cutoff,
+    )
+    package = f"@playwright/test@{playwright_version}"
+    subprocess.run([args.npm, "install", "--package-lock-only", "--save-dev", package], check=True)
 
     resolve_action = refresh_action_shas.make_resolver(
         lambda repo, ref: refresh_action_shas.github_fetch(repo, ref, token=token)
     )
     pinned = refresh_action_shas.refresh_files(refresh_action_shas.WORKFLOW_ROOTS, resolve_action)
 
-    playwright_version = locked_playwright_version(PACKAGE_LOCK_PATH)
     playwright_image = f"mcr.microsoft.com/playwright:v{playwright_version}-noble"
     refreshed = refresh_project_pins(
-        pre_commit_hooks_version=retry(
-            lambda: github_release_version(
-                "pre-commit/pre-commit-hooks", published_before=cutoff, token=token
-            )
-        ),
+        pre_commit_hooks_version=hooks_version,
         playwright_version=playwright_version,
         playwright_digest=retry(lambda: registry_digest(playwright_image)),
     )

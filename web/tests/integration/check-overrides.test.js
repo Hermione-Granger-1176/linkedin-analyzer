@@ -50,6 +50,7 @@ function deepmergeException(fields = {}) {
 function runChecker({
     configured = true,
     blocked = false,
+    silent = false,
     upstreamFixed = false,
     fork = false,
     temporary = fork,
@@ -115,6 +116,9 @@ if (process.env.OVERRIDE_TEST_BLOCKED === "true") {
     console.error("npm error code EALLOWREMOTE");
     process.exit(1);
 }
+if (process.env.OVERRIDE_TEST_SILENT === process.argv[2]) {
+    process.exit(1);
+}
 const conflict = process.env.OVERRIDE_TEST_CONFLICT;
 if (conflict === "always" || (conflict === "trial" && !manifest.overrides?.braces)) {
     console.error("npm error code ERESOLVE");
@@ -163,6 +167,7 @@ process.exit(Object.keys(vulnerabilities).length > 0 ? 1 : 0);
             PATH: `${binDir}:${process.env.PATH}`,
             OVERRIDE_TEST_LOG: log,
             OVERRIDE_TEST_BLOCKED: String(blocked),
+            OVERRIDE_TEST_SILENT: String(silent),
             OVERRIDE_TEST_FIXED: String(upstreamFixed),
             OVERRIDE_TEST_LEFTOVER: leftover ?? "",
             OVERRIDE_TEST_COPIES: JSON.stringify(copies),
@@ -400,4 +405,11 @@ it("resolves a relative interpreter path against the repository", () => {
     });
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("All overrides are stale");
+});
+
+it("names the failed command when npm prints nothing, as after a timeout", () => {
+    const { result } = runChecker({ silent: "install" });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("npm installation failed");
+    expect(result.stderr).toContain("Command failed: npm install --package-lock-only");
 });

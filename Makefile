@@ -740,8 +740,8 @@ ci-cache-delete: ## Delete one Actions cache (make ci-cache-delete cache=ID_or_k
 	@test -n "$(cache)" || (printf 'Usage: make ci-cache-delete cache=1234 [ref=refs/heads/main]\n' >&2; exit 1)
 	gh cache delete "$(cache)" $(if $(ref),--ref "$(ref)")
 
-# Run by hand, not from a workflow. It needs 'administration: read' and
-# 'secrets: read', which GITHUB_TOKEN cannot grant.
+# Needs a token with 'administration: read' and 'secrets: read', which GITHUB_TOKEN
+# cannot grant.
 ci-audit-repo-settings: ## Report drift in GitHub repository settings (make ci-audit-repo-settings [repo=owner/name] [branch=main])
 	@$(PY_PATH_PREFIX) $(VENV_PYTHON) -m scripts.ci.repo_audit \
 		$(if $(repo),--repo "$(repo)") $(if $(branch),--default-branch "$(branch)")
@@ -876,8 +876,7 @@ fix-deps: ## Refresh locks and reinstall local environments
 	$(MAKE) node-install
 
 refresh-ci-pins: ## Refresh Playwright, pre-commit, and GitHub Action pins
-	$(NPM) install --package-lock-only --save-dev @playwright/test@latest
-	$(SYSTEM_PYTHON) -m scripts.ci.refresh_ci_pins
+	$(SYSTEM_PYTHON) -m scripts.ci.refresh_ci_pins --npm "$(NPM)"
 
 # ─── Browsers @browsers ───────────────────────────────────────────────────────────
 
@@ -915,7 +914,7 @@ playwright-local-clean: ## Remove only the repository-local Playwright cache (ke
 
 # ─── CI helpers, mostly run by workflows @workflow ────────────────────────────────
 
-.PHONY: setup-ci setup-playwright-ci ci-prune-uv-cache ci-changed-areas ci-check-results ci-coverage-summary ci-alert-issue ci-schedule-watchdog
+.PHONY: setup-ci setup-playwright-ci ci-prune-uv-cache ci-changed-areas ci-check-results ci-choose-dependency-pr ci-coverage-summary ci-alert-issue ci-schedule-watchdog
 
 setup-ci: setup-base setup-playwright-ci ## CI-only setup with Playwright browsers and system deps
 
@@ -925,8 +924,8 @@ setup-playwright-ci: ## Install Playwright browsers with system deps for CI
 ci-prune-uv-cache: ## Remove uv cache entries that are inefficient to persist in CI
 	$(UV) cache prune --ci
 
-# Both run before any toolchain is installed, in jobs that set up nothing, so
-# they use the system interpreter and the standard library alone.
+# These three run in jobs that install no toolchain, so they use the system
+# interpreter and the standard library alone.
 ci-changed-areas: ## Report which CI areas a change touches (make ci-changed-areas base=SHA head=SHA [merge_base=1])
 	@$(PY_PATH_PREFIX) $(SYSTEM_PYTHON) -m scripts.ci.job_gating changed-areas \
 		--base "$(base)" --head "$(head)" $(if $(merge_base),--merge-base)
@@ -934,6 +933,9 @@ ci-changed-areas: ## Report which CI areas a change touches (make ci-changed-are
 # Reads each job result from the environment; see the CI result job in ci.yml.
 ci-check-results: ## Check CI job results against the areas a change touched (make ci-check-results)
 	@$(PY_PATH_PREFIX) $(SYSTEM_PYTHON) -m scripts.ci.job_gating check-results
+
+ci-choose-dependency-pr: ## Judge every open dependency pull request and choose one to merge or update
+	@$(PY_PATH_PREFIX) $(SYSTEM_PYTHON) -m scripts.ci.dependency_merge
 
 # Reads the reports that test-py and test-js leave behind, so run it after them.
 ci-coverage-summary: ## Print the coverage totals as markdown for a job summary (make ci-coverage-summary)

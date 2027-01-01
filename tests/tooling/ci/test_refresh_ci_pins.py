@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import io
 import json
+from datetime import UTC, datetime, timedelta
 from email.message import Message
 from pathlib import Path
 from urllib.request import Request
 
 import pytest
+from scripts.ci import dependency_merge
 from scripts.ci import refresh_ci_pins as pins
 
 DIGEST = f"sha256:{'a' * 64}"
@@ -55,32 +57,43 @@ def test_retry_rejects_empty_budget_and_propagates_final_error() -> None:
         pins.retry(lambda: (_ for _ in ()).throw(RuntimeError("final")), attempts=1)
 
 
-def test_github_latest_version_reads_a_semver_release(
+def _release(tag: str, day: int, **fields: bool) -> dict[str, object]:
+    """Return a stable release published on a day in December 2026."""
+    published = f"2026-12-{day:02}T12:00:00Z"
+    flags = {"draft": False, "prerelease": False, **fields}
+    return {"tag_name": tag, "published_at": published, **flags}
+
+
+def test_github_release_version_skips_young_and_unstable_releases(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Read a stable release tag through an authenticated GitHub API request."""
+    """Read the newest stable release that is old enough through an authenticated request."""
     requests: list[Request] = []
+    releases = [
+        _release("v6.3.0", 20),
+        _release("v6.2.0-rc.1", 9),
+        _release("v6.2.0", 8, prerelease=True),
+        _release("v6.1.9", 7, draft=True),
+        _release("v6.1.2", 6),
+        _release("v6.1.1", 1),
+    ]
 
     def fake_urlopen(request: Request, timeout: float) -> Response:
         requests.append(request)
         assert timeout == 15
-        return Response({"tag_name": "v6.1.2"})
+        return Response(releases)
 
     monkeypatch.setattr(pins, "urlopen", fake_urlopen)
+    cutoff = datetime(2026, 12, 20, tzinfo=UTC)
 
-    assert pins.github_latest_version("owner/tool", token="secret") == "6.1.2"
-    assert requests[0].full_url.endswith("/repos/owner/tool/releases/latest")
+    version = pins.github_release_version("owner/tool", published_before=cutoff, token="secret")
+    assert version == "6.1.2"
+    assert requests[0].full_url.endswith("/repos/owner/tool/releases")
     assert requests[0].get_header("Authorization") == "Bearer secret"
 
-
-@pytest.mark.parametrize("payload", [[], {}, {"tag_name": None}, {"tag_name": "latest"}])
-def test_github_latest_version_rejects_invalid_payloads(
-    monkeypatch: pytest.MonkeyPatch, payload: object
-) -> None:
-    """Reject release responses that cannot become an exact semantic version."""
-    monkeypatch.setattr(pins, "urlopen", lambda *_args, **_kwargs: Response(payload))
-    with pytest.raises(ValueError, match="invalid latest release tag"):
-        pins.github_latest_version("owner/tool", token="secret")
+    releases[:] = [_release("latest", 1)]
+    with pytest.raises(ValueError, match="no stable release of owner/tool"):
+        pins.github_release_version("owner/tool", published_before=cutoff, token="secret")
 
 
 def test_locked_playwright_version_reads_exact_package(tmp_path: Path) -> None:
@@ -186,7 +199,6 @@ def test_refresh_project_pins_updates_each_owned_file(
         playwright_digest=f"sha256:{'b' * 64}",
     )
 
-    # pyproject.toml is not updated. Its uv required-version is set by hand.
     assert changed == [pre_commit, makefile]
     assert "rev: v6.0.0" in pre_commit.read_text(encoding="utf-8")
     assert "v1.62.0-noble@sha256:" in makefile.read_text(encoding="utf-8")
@@ -225,43 +237,85 @@ def test_main_requires_token(monkeypatch: pytest.MonkeyPatch) -> None:
     assert pins.main([]) == 1
 
 
-def test_main_refreshes_actions_and_project_pins(
+def test_main_updates_every_pin_and_reports_the_version_changes(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Orchestrate every pin owner and report the unique changed paths."""
-    action_path = tmp_path / "action.yml"
-    project_path = tmp_path / "Makefile"
-    calls: list[tuple[str, object]] = []
+    """Every pin moves to a release older than the cooldown, in the wording of Dependabot.
+
+    A run that also pins an Action's tag reports nothing, because a tag has no cooldown.
+    """
+    lock = tmp_path / "package-lock.json"
+    pre_commit = tmp_path / ".pre-commit-config.yaml"
+    makefile = tmp_path / "Makefile"
+    workflow = tmp_path / "ci.yml"
+    output = tmp_path / "output"
+
+    def write_lock(version: str) -> None:
+        packages = {"node_modules/@playwright/test": {"version": version}}
+        lock.write_text(json.dumps({"packages": packages}), encoding="utf-8")
+
+    write_lock("1.61.0")
+    pre_commit.write_text(
+        "repos:\n  - repo: https://github.com/pre-commit/pre-commit-hooks\n    rev: v5.0.0\n"
+    )
+    makefile.write_text(
+        f"PLAYWRIGHT_CI_IMAGE := mcr.microsoft.com/playwright:v1.61.0-noble@{DIGEST}\n"
+    )
+    workflow.write_text(f"      - uses: actions/checkout@{'a' * 40}\n")
+    commands: list[list[str]] = []
+    cutoffs: list[datetime] = []
+
+    def fake_run(command: list[str], *, check: bool) -> None:
+        assert check
+        commands.append(command)
+        write_lock("1.62.0")
+
+    def fake_release(_repo: str, *, published_before: datetime, token: str) -> str:
+        assert token == "token"
+        cutoffs.append(published_before)
+        return "6.0.0"
 
     monkeypatch.setenv("GH_TOKEN", "token")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    monkeypatch.setattr(pins, "PACKAGE_LOCK_PATH", lock)
+    monkeypatch.setattr(pins, "PRE_COMMIT_PATH", pre_commit)
+    monkeypatch.setattr(pins, "MAKEFILE_PATH", makefile)
+    monkeypatch.setattr(pins.subprocess, "run", fake_run)
+    monkeypatch.setattr(pins, "github_release_version", fake_release)
+    monkeypatch.setattr(pins, "registry_digest", lambda _image: DIGEST)
     monkeypatch.setattr(pins.refresh_action_shas, "WORKFLOW_ROOTS", (tmp_path,))
     monkeypatch.setattr(
-        pins.refresh_action_shas,
-        "make_resolver",
-        lambda fetch: calls.append(("resolver", fetch)) or (lambda _action, _ref: "a" * 40),
-    )
-    monkeypatch.setattr(
-        pins.refresh_action_shas,
-        "refresh_files",
-        lambda roots, resolve: calls.append(("actions", (roots, resolve))) or [action_path],
-    )
-    monkeypatch.setattr(pins, "PACKAGE_LOCK_PATH", tmp_path / "package-lock.json")
-    monkeypatch.setattr(pins, "locked_playwright_version", lambda _path: "1.62.0")
-    monkeypatch.setattr(
-        pins,
-        "github_latest_version",
-        lambda repo, **_kwargs: {"pre-commit/pre-commit-hooks": "6.0.0"}[repo],
-    )
-    monkeypatch.setattr(pins, "registry_digest", lambda _image: DIGEST)
-    monkeypatch.setattr(
-        pins,
-        "refresh_project_pins",
-        lambda **kwargs: calls.append(("project", kwargs)) or [project_path, action_path],
+        pins.refresh_action_shas, "github_fetch", lambda _repo, _ref, **_kwargs: "a" * 40
     )
 
-    assert pins.main([]) == 0
-    assert [name for name, _value in calls] == ["resolver", "actions", "project"]
-    assert capsys.readouterr().out.splitlines() == [
-        f"Updated {project_path}",
-        f"Updated {action_path}",
+    assert pins.main(["--npm", "my-npm"]) == 0
+
+    assert timedelta(days=7) <= datetime.now(UTC) - cutoffs[0] < timedelta(days=7, minutes=1)
+    assert commands == [
+        [
+            "my-npm",
+            "install",
+            "--package-lock-only",
+            "--save-dev",
+            "@playwright/test@latest",
+            f"--before={cutoffs[0].isoformat()}",
+        ]
     ]
+    assert capsys.readouterr().out.splitlines() == [
+        f"Updated {path}" for path in sorted([pre_commit, makefile])
+    ]
+    assert output.read_text(encoding="utf-8").splitlines() == [
+        "updates<<END_OF_UPDATES",
+        "Updates `@playwright/test` from 1.61.0 to 1.62.0",
+        "Updates `pre-commit-hooks` from 5.0.0 to 6.0.0",
+        "END_OF_UPDATES",
+    ]
+    message = output.read_text(encoding="utf-8")
+    assert not dependency_merge.holds_no_major(message)
+    assert dependency_merge.holds_no_major(message.replace("from 5", "from 6"))
+
+    output.unlink()
+    workflow.write_text("      - uses: actions/checkout@v7\n")
+    assert pins.main([]) == 0
+    assert f"Updated {workflow}" in capsys.readouterr().out
+    assert not output.exists()

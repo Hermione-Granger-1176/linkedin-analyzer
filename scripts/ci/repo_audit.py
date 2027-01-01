@@ -46,10 +46,9 @@ EXPECTED_REQUIRED_CHECKS = frozenset(
     }
 )
 
-# The three GitHub Apps: the primary app that commits, the escalation app that
-# opens the CI pin refresh pull request, and the audit app that runs this check on
-# a schedule. All six values are audited, since a missing value turns a workflow
-# step into a quiet skip. The audit app's own pair is included.
+# The primary App updates and merges dependency pull requests, the escalation App opens
+# the CI pin refresh pull request, and the audit App runs this check on a schedule. The
+# approvals App keeps its pair in an environment, whose contents this check cannot list.
 EXPECTED_VARIABLES = frozenset({"APP_ID", "ESCALATION_APP_ID", "AUDIT_APP_ID"})
 EXPECTED_SECRETS = frozenset(
     {"APP_PRIVATE_KEY", "ESCALATION_APP_PRIVATE_KEY", "AUDIT_APP_PRIVATE_KEY"}
@@ -87,6 +86,9 @@ EXPECTED_PYPI_REVIEWERS = frozenset({"Hermione-Granger-1176"})
 EXPECTED_PYPI_CAN_ADMINS_BYPASS = True
 EXPECTED_PYPI_PREVENT_SELF_REVIEW = False
 EXPECTED_PYPI_DEPLOYMENT_POLICIES = frozenset({"tag v*"})
+
+APPROVAL_ENVIRONMENT_NAME = "dependency-approval"
+EXPECTED_APPROVAL_DEPLOYMENT_POLICIES = frozenset({"branch main"})
 
 RELEASE_TAG_RULESET_NAME = "Protect version tags"
 EXPECTED_RELEASE_TAG_RULESET_TARGET = "tag"
@@ -305,25 +307,21 @@ def extract_environment_reviewers(payload: object) -> tuple[set[str], bool | Non
 def extract_deployment_policies(payload: object) -> set[str]:
     """Return ``"<type> <name>"`` entries from an environment's branch policy list."""
     if not isinstance(payload, dict):
-        raise GhError(f"{PYPI_ENVIRONMENT_NAME} deployment branch policies must be a JSON object.")
+        raise GhError("Environment deployment branch policies must be a JSON object.")
     raw_policies = payload.get("branch_policies")
     if not isinstance(raw_policies, list):
-        raise GhError(f"{PYPI_ENVIRONMENT_NAME} branch_policies must be a JSON array.")
+        raise GhError("Environment branch_policies must be a JSON array.")
 
     policies: set[str] = set()
     for raw_policy in raw_policies:
         if not isinstance(raw_policy, dict):
-            raise GhError(f"{PYPI_ENVIRONMENT_NAME} branch_policies contains a non-object entry.")
+            raise GhError("Environment branch_policies contains a non-object entry.")
         name = raw_policy.get("name")
         if not isinstance(name, str) or not name:
-            raise GhError(
-                f"{PYPI_ENVIRONMENT_NAME} branch_policies contains an entry without a name."
-            )
+            raise GhError("Environment branch_policies contains an entry without a name.")
         policy_type = raw_policy.get("type")
         if not isinstance(policy_type, str) or not policy_type:
-            raise GhError(
-                f"{PYPI_ENVIRONMENT_NAME} branch_policies contains an entry without a type."
-            )
+            raise GhError("Environment branch_policies contains an entry without a type.")
         policies.add(f"{policy_type} {name}")
     return policies
 
@@ -522,6 +520,19 @@ def audit_pypi_environment(
     return findings
 
 
+def audit_approval_environment(
+    payload: dict[str, object], deployment_policies: dict[str, object] | None
+) -> list[str]:
+    """Audit that main is the only ref that can use the approvals App's key."""
+    if not _uses_custom_deployment_policies(payload):
+        return [f"{APPROVAL_ENVIRONMENT_NAME} is not limited to selected branches"]
+    return _exact_match_findings(
+        extract_deployment_policies(deployment_policies),
+        EXPECTED_APPROVAL_DEPLOYMENT_POLICIES,
+        f"{APPROVAL_ENVIRONMENT_NAME} deployment refs",
+    )
+
+
 def audit_release_tag_rulesets(rulesets: list[dict[str, object]]) -> list[str]:
     """Audit the active ruleset protecting version tags."""
     matching = []
@@ -638,10 +649,31 @@ class _RepoSettings:
     selected_actions: dict[str, object] | None
     pypi_environment: dict[str, object]
     deployment_policies: dict[str, object] | None
+    approval_environment: dict[str, object]
+    approval_policies: dict[str, object] | None
     rulesets: list[dict[str, object]]
     protection: dict[str, object] | None
     variables: dict[str, object]
     secrets: dict[str, object]
+
+
+def _fetch_environment(
+    repo: str,
+    name: str,
+    *,
+    run_fn: gh_runner.RunFunction | None = None,
+) -> tuple[dict[str, object], dict[str, object] | None]:
+    """Fetch an environment, and its deployment branch policies when it has its own list."""
+    path = f"repos/{repo}/environments/{name}"
+    environment = _fetch_object(path, f"{name} environment", run_fn=run_fn)
+    policies = None
+    if _uses_custom_deployment_policies(environment):
+        policies = _fetch_object(
+            f"{path}/deployment-branch-policies",
+            f"{name} deployment branch policies",
+            run_fn=run_fn,
+        )
+    return environment, policies
 
 
 def _fetch_repo_settings(
@@ -662,18 +694,12 @@ def _fetch_repo_settings(
             "Selected Actions settings",
             run_fn=run_fn,
         )
-    pypi_environment = _fetch_object(
-        f"repos/{repo}/environments/{PYPI_ENVIRONMENT_NAME}",
-        f"{PYPI_ENVIRONMENT_NAME} environment",
-        run_fn=run_fn,
+    pypi_environment, deployment_policies = _fetch_environment(
+        repo, PYPI_ENVIRONMENT_NAME, run_fn=run_fn
     )
-    deployment_policies = None
-    if _uses_custom_deployment_policies(pypi_environment):
-        deployment_policies = _fetch_object(
-            f"repos/{repo}/environments/{PYPI_ENVIRONMENT_NAME}/deployment-branch-policies",
-            f"{PYPI_ENVIRONMENT_NAME} deployment branch policies",
-            run_fn=run_fn,
-        )
+    approval_environment, approval_policies = _fetch_environment(
+        repo, APPROVAL_ENVIRONMENT_NAME, run_fn=run_fn
+    )
     rulesets = _fetch_ruleset_details(repo, run_fn=run_fn)
     protection = _fetch_protection(repo, default_branch, run_fn=run_fn)
     variables = _fetch_object(f"repos/{repo}/actions/variables", "Actions variables", run_fn=run_fn)
@@ -684,6 +710,8 @@ def _fetch_repo_settings(
         selected_actions=selected_actions,
         pypi_environment=pypi_environment,
         deployment_policies=deployment_policies,
+        approval_environment=approval_environment,
+        approval_policies=approval_policies,
         rulesets=rulesets,
         protection=protection,
         variables=variables,
@@ -696,6 +724,9 @@ def _audit_settings(settings: _RepoSettings, *, default_branch: str) -> list[str
     findings = audit_repository(settings.repository, default_branch=default_branch)
     findings.extend(audit_actions(settings.actions_permissions, settings.selected_actions))
     findings.extend(audit_pypi_environment(settings.pypi_environment, settings.deployment_policies))
+    findings.extend(
+        audit_approval_environment(settings.approval_environment, settings.approval_policies)
+    )
     findings.extend(audit_release_tag_rulesets(settings.rulesets))
     findings.extend(audit_protection(settings.protection, default_branch=default_branch))
     findings.extend(

@@ -28,9 +28,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # One refresh pull request a month is enough. A second automatic run could reset its
-      # branch, reopen it after a maintainer closed it, or open another one. A manual run
-      # does not check.
       - name: Look for a refresh pull request
         if: github.event_name != 'workflow_dispatch'
         id: pending
@@ -92,6 +89,7 @@ jobs:
           node-version: 24
 
       - name: Update CI pins
+        id: pins
         if: steps.credentials.outputs.available == 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
@@ -119,6 +117,7 @@ jobs:
           expected-head-sha: ${{ steps.head.outputs.sha }}
           commit-mode: force-pr
           commit-headline: "Refresh CI pins"
+          commit-body: ${{ steps.pins.outputs.updates }}
           fallback-branch-prefix: ci/refresh-ci-pins
           pr-title: "Refresh CI pins"
           pr-body: |

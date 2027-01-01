@@ -28,6 +28,8 @@ ACTIONS_PERMISSIONS_PATH = f"{REPO_PATH}/actions/permissions"
 SELECTED_ACTIONS_PATH = f"{ACTIONS_PERMISSIONS_PATH}/selected-actions"
 PYPI_ENVIRONMENT_PATH = f"{REPO_PATH}/environments/{repo_audit.PYPI_ENVIRONMENT_NAME}"
 DEPLOYMENT_POLICIES_PATH = f"{PYPI_ENVIRONMENT_PATH}/deployment-branch-policies"
+APPROVAL_ENVIRONMENT_PATH = f"{REPO_PATH}/environments/{repo_audit.APPROVAL_ENVIRONMENT_NAME}"
+APPROVAL_POLICIES_PATH = f"{APPROVAL_ENVIRONMENT_PATH}/deployment-branch-policies"
 RULESETS_PATH = f"{REPO_PATH}/rulesets"
 RULESET_DETAIL_PATH = f"{RULESETS_PATH}/42"
 EXPECTED_CHECKS = sorted(repo_audit.EXPECTED_REQUIRED_CHECKS)
@@ -72,6 +74,8 @@ HEALTHY_DEPLOYMENT_POLICIES = {
         for entry in sorted(repo_audit.EXPECTED_PYPI_DEPLOYMENT_POLICIES)
     ]
 }
+HEALTHY_APPROVAL_ENVIRONMENT = {"deployment_branch_policy": SELECTED_REFS_POLICY}
+HEALTHY_APPROVAL_POLICIES = {"branch_policies": [{"type": "branch", "name": "main"}]}
 HEALTHY_PYPI_ENVIRONMENT = {
     "can_admins_bypass": repo_audit.EXPECTED_PYPI_CAN_ADMINS_BYPASS,
     "deployment_branch_policy": SELECTED_REFS_POLICY,
@@ -137,6 +141,8 @@ def _runner(
     selected_actions: object = None,
     pypi_environment: object = None,
     deployment_policies: object = None,
+    approval_environment: object = None,
+    approval_policies: object = None,
     rulesets: object = None,
     ruleset_detail: object = None,
 ) -> FakeGh:
@@ -158,6 +164,14 @@ def _runner(
                 _response(deployment_policies, HEALTHY_DEPLOYMENT_POLICIES),
             ),
             (has(PYPI_ENVIRONMENT_PATH), _response(pypi_environment, HEALTHY_PYPI_ENVIRONMENT)),
+            (
+                has(APPROVAL_POLICIES_PATH),
+                _response(approval_policies, HEALTHY_APPROVAL_POLICIES),
+            ),
+            (
+                has(APPROVAL_ENVIRONMENT_PATH),
+                _response(approval_environment, HEALTHY_APPROVAL_ENVIRONMENT),
+            ),
             (has(PROTECTION_PATH), _response(protection, HEALTHY_PROTECTION)),
             (has(VARIABLES_PATH), _response(variables, HEALTHY_VARIABLES)),
             (has(SECRETS_PATH), _response(secrets, HEALTHY_SECRETS)),
@@ -180,9 +194,6 @@ def _audit(**kwargs: object) -> list[str]:
     return repo_audit.audit_repo_settings(repo=REPO, run_fn=_runner(**kwargs))  # type: ignore[arg-type]
 
 
-# A healthy repository
-
-
 def test_the_expected_configuration_produces_no_findings() -> None:
     """The expected repository fixture produces no findings."""
     assert _audit() == []
@@ -202,12 +213,11 @@ def test_every_audited_setting_is_read_from_the_api() -> None:
         SELECTED_ACTIONS_PATH,
         PYPI_ENVIRONMENT_PATH,
         DEPLOYMENT_POLICIES_PATH,
+        APPROVAL_ENVIRONMENT_PATH,
+        APPROVAL_POLICIES_PATH,
         RULESETS_PATH,
         RULESET_DETAIL_PATH,
     }
-
-
-# Branch protection
 
 
 def test_an_unprotected_branch_is_a_finding_not_a_failure_to_look() -> None:
@@ -324,6 +334,8 @@ def test_a_non_default_branch_is_audited_under_its_own_name() -> None:
             (has(ACTIONS_PERMISSIONS_PATH), _response(None, HEALTHY_ACTIONS_PERMISSIONS)),
             (has(DEPLOYMENT_POLICIES_PATH), _response(None, HEALTHY_DEPLOYMENT_POLICIES)),
             (has(PYPI_ENVIRONMENT_PATH), _response(None, HEALTHY_PYPI_ENVIRONMENT)),
+            (has(APPROVAL_POLICIES_PATH), _response(None, HEALTHY_APPROVAL_POLICIES)),
+            (has(APPROVAL_ENVIRONMENT_PATH), _response(None, HEALTHY_APPROVAL_ENVIRONMENT)),
             (has(f"{REPO_PATH}/branches/release/protection"), _response(None, HEALTHY_PROTECTION)),
             (has(VARIABLES_PATH), _response(None, HEALTHY_VARIABLES)),
             (has(SECRETS_PATH), _response(None, HEALTHY_SECRETS)),
@@ -331,9 +343,6 @@ def test_a_non_default_branch_is_audited_under_its_own_name() -> None:
         ]
     )
     assert repo_audit.audit_repo_settings(repo=REPO, default_branch="release", run_fn=runner) == []
-
-
-# Repository settings
 
 
 def test_a_changed_default_branch_is_reported() -> None:
@@ -375,9 +384,6 @@ def test_security_features_that_cannot_be_read_are_reported_as_missing(
     findings = _audit(repository=_repository(security_and_analysis=security_and_analysis))
     expected = ", ".join(sorted(repo_audit.EXPECTED_SECURITY_FEATURES))
     assert findings == [f"missing security and analysis features: {expected}"]
-
-
-# New repository policy settings
 
 
 def test_actions_policy_drift_is_reported() -> None:
@@ -487,6 +493,22 @@ def test_pypi_deployment_ref_drift_is_reported() -> None:
         "missing pypi deployment refs: tag v*",
         "unexpected pypi deployment refs: branch main",
     ]
+
+
+@pytest.mark.parametrize(
+    "policy", [None, {"protected_branches": True, "custom_branch_policies": False}]
+)
+def test_an_approval_environment_without_its_own_branch_list_is_reported(policy: object) -> None:
+    """Only a list of selected branches limits the approvals App's key to main."""
+    findings = _audit(approval_environment={"deployment_branch_policy": policy})
+    assert findings == ["dependency-approval is not limited to selected branches"]
+
+
+def test_another_branch_in_the_approval_environment_is_reported() -> None:
+    """A second branch could read the approvals App's key."""
+    branches = [{"type": "branch", "name": name} for name in ("main", "dependabot/**")]
+    findings = _audit(approval_policies={"branch_policies": branches})
+    assert findings == ["unexpected dependency-approval deployment refs: branch dependabot/**"]
 
 
 def test_pypi_deployment_policies_are_only_fetched_when_they_exist() -> None:
@@ -753,13 +775,10 @@ def test_release_tag_rules_malformed_data_fail_closed(payload: object, message: 
         "pypi-deployment-policies",
     ],
 )
-def test_new_repository_policy_responses_fail_closed(kwargs: object, message: str) -> None:
-    """Every new settings endpoint rejects malformed top-level responses."""
+def test_malformed_settings_responses_fail_closed(kwargs: object, message: str) -> None:
+    """A malformed top-level response stops the audit."""
     with pytest.raises(GhError, match=message):
         _audit(**kwargs)  # type: ignore[arg-type]
-
-
-# Actions inventory
 
 
 def test_a_missing_variable_is_reported() -> None:
@@ -825,9 +844,6 @@ def test_a_response_that_is_not_an_object_fails_the_audit(kwargs: object, messag
         _audit(**kwargs)  # type: ignore[arg-type]
 
 
-# Findings can accumulate
-
-
 def test_every_drifted_setting_is_reported_in_one_pass() -> None:
     """All drift is reported in one audit result."""
     findings = _audit(
@@ -841,9 +857,6 @@ def test_every_drifted_setting_is_reported_in_one_pass() -> None:
         "missing repository secrets: "
         "APP_PRIVATE_KEY, AUDIT_APP_PRIVATE_KEY, ESCALATION_APP_PRIVATE_KEY",
     ]
-
-
-# The command line
 
 
 def _patch_audit(monkeypatch: pytest.MonkeyPatch, result: object) -> None:

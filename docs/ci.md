@@ -113,9 +113,37 @@ A repeated failure adds a comment instead of replacing the issue body. Give each
 | Python                      | First day of each month | Packages in `uv.lock`                                                |
 | Tooling                     | First day of each month | GitHub Actions, the Docker base image, and the container build tools |
 
-Dependabot's scheduled updates wait until a release is 7 days old. Security updates ignore both the schedule and the wait. [CI pin refresh](#ci-pin-refresh) opens one more pull request on the first day of the month, for Playwright with its container image and the pre-commit hook. It takes the latest release without a wait. Dependabot also checks for updates right after a change to `dependabot.yml` reaches `main`.
+Dependabot's scheduled updates wait until a release is 7 days old. Security updates ignore both the schedule and the wait. [CI pin refresh](#ci-pin-refresh) opens one more pull request on the first day of the month, for Playwright with its container image and the pre-commit hook. It skips releases younger than 7 days. Dependabot also checks for updates right after a change to `dependabot.yml` reaches `main`.
 
 [ADR-018](adr/018-dependency-pull-request-schedule.md) records why the pull requests are split this way.
+
+### Dependency pull requests that merge themselves
+
+`merge-dependency-prs.yml` runs when CI, CodeQL, or the dependency review finishes on `main` or on a dependency branch. It merges a pull request only when all of these are true:
+
+- Dependabot or the escalation App opened it. The account decides, not the branch name, the title, or a label.
+- Nobody else has pushed to the branch, except the primary App when it updates the branch from `main`. GitHub's record of pushes decides, not the author in a commit.
+- The commit message names the old and the new version of every dependency, and no major version changes. An update from 0.17 to 0.18 is not a major.
+- The branch has every commit of `main`.
+- Every required check is there, and every check and commit status has finished without failing. Checks that GitHub does not require count too.
+- No App has approved the commit before. If GitHub refused to merge an approved commit, for example because of an open review thread, it stays open until a person decides or a new commit on `main` updates the branch.
+
+Every other pull request stays open for a person, and that includes each one that a person or a coding session opens. To see the verdicts, open the run summary or run `make ci-choose-dependency-pr`, which changes nothing.
+
+Each run takes one step for one pull request. If one can merge, the approvals App approves the checked commit and the primary App merges it. Otherwise the primary App updates the first branch that is behind `main`, and its checks start again. GitHub refuses the merge or the update when the branch has a newer commit than the checked one, and the approval step stops for the same reason. The merge starts CI on `main`, and the end of that CI run starts the next step.
+
+A check that finishes after all three workflows, such as a requested Copilot review, starts no run. Start one by hand with `make ci-dispatch workflow=merge-dependency-prs.yml ref=main`.
+
+Dependabot stops rebasing a branch after the primary App has updated it. If that branch later conflicts with `main`, comment `@dependabot recreate` on the pull request.
+
+To stop all of this, disable the workflow. Dependency pull requests then wait for a person:
+
+```bash
+make ci-workflow-disable workflow=merge-dependency-prs.yml
+make ci-workflow-enable workflow=merge-dependency-prs.yml
+```
+
+To keep a single pull request from merging, close it. [ADR-019](adr/019-self-merging-dependency-pull-requests.md) records why it works this way and what it does not catch.
 
 ## Automation safety
 
@@ -128,6 +156,8 @@ The watchdog writes a `checked` result before it reports. A failed check after `
 ### CI pin refresh
 
 `refresh-action-shas.yml` starts when CI starts on a Dependabot pull request on the first day of a month. A cron run at 12:00 UTC covers a month in which Dependabot opens none. An automatic run skips when a refresh pull request is open or was already opened that month. A manual run does not check. On the day a pull request was opened it rebuilds that one, and on a later day it opens another. The workflow updates the Playwright package with its matching container image and the pre-commit hook version. It also pins any GitHub Action that a workflow still names by tag.
+
+The refresh takes only Playwright and hook releases that are at least 7 days old. Its commit message lists each version change in Dependabot's wording, and [the merge rules](#dependency-pull-requests-that-merge-themselves) read those lines. A tag has no such wait, so a refresh that pins an Action lists no versions and stays open for a person.
 
 The workflow targets the protected default branch with `commit-mode: force-pr`. `.github/actions/verified-commit` creates the commit and the pull request. The workflow uses the escalation App only for the credential check, token creation, and verified writeback. Missing escalation credentials produce a skipped summary instead of a write attempt.
 
@@ -148,13 +178,18 @@ The audit App needs `administration: read`, `secrets: read`, `actions_variables:
 
 The scheduled audit skips when `AUDIT_APP_ID` or `AUDIT_APP_PRIVATE_KEY` is absent. When the audit reaches a verdict, it opens or closes the `repo-settings-audit` alert issue.
 
-The repository uses three GitHub Apps with separate roles:
+The repository uses four GitHub Apps with separate roles:
 
-| Role       | Variables and secret                              | Purpose                                                             |
-| ---------- | ------------------------------------------------- | ------------------------------------------------------------------- |
-| Primary    | `APP_ID`, `APP_PRIVATE_KEY`                       | None at present. The settings audit still requires the credentials. |
-| Escalation | `ESCALATION_APP_ID`, `ESCALATION_APP_PRIVATE_KEY` | Monthly CI pin refresh pull request                                 |
-| Audit      | `AUDIT_APP_ID`, `AUDIT_APP_PRIVATE_KEY`           | Read-only repository settings audit and alert issue updates         |
+| Role       | Variables and secret                              | Purpose                                                            |
+| ---------- | ------------------------------------------------- | ------------------------------------------------------------------ |
+| Primary    | `APP_ID`, `APP_PRIVATE_KEY`                       | Update a dependency branch from `main`, and merge the pull request |
+| Escalation | `ESCALATION_APP_ID`, `ESCALATION_APP_PRIVATE_KEY` | Monthly CI pin refresh pull request                                |
+| Approvals  | `APPROVAL_APP_ID`, `APPROVAL_APP_PRIVATE_KEY`     | Approve a dependency pull request                                  |
+| Audit      | `AUDIT_APP_ID`, `AUDIT_APP_PRIVATE_KEY`           | Read-only repository settings audit and alert issue updates        |
+
+The approvals App keeps its variable and its secret in the `dependency-approval` environment, which only `main` can use. That environment's page on GitHub lists every approval with a link to its run. The App needs write access to contents and pull requests, because GitHub counts an approval only from an account that can write. The workflow asks for a token that can write pull requests and nothing else. The primary App needs write access to contents, pull requests, and workflows, because an update can change a workflow file.
+
+The settings audit checks that `dependency-approval` allows only `main`. It cannot see whether the variable and the secret are there.
 
 Scope each installation to the required repositories. Keep private keys available only to the steps that create an App token or perform the verified writeback. Do not reuse one App for another role.
 

@@ -399,6 +399,7 @@ export async function runVerifiedCommit({
     const baseBranch = env.BASE_BRANCH;
     const expectedHeadSha = env.EXPECTED_HEAD_SHA;
     const commitHeadline = env.COMMIT_HEADLINE;
+    const commitBody = env.COMMIT_BODY || "";
     const fallbackBranchPrefix = env.FALLBACK_BRANCH_PREFIX;
     const prTitle = env.PR_TITLE;
     const prBody = env.PR_BODY;
@@ -450,7 +451,7 @@ export async function runVerifiedCommit({
                     branchName,
                 },
                 expectedHeadOid: headSha,
-                message: { headline },
+                message: { headline, body: commitBody },
                 fileChanges: { additions, deletions },
             },
         });

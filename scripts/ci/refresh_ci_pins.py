@@ -1,54 +1,67 @@
 #!/usr/bin/env python3
-"""Refresh external CI tool and runtime pins that Dependabot cannot couple."""
+"""Refresh external CI tool and runtime pins that Dependabot cannot couple.
+
+Takes no Playwright or pre-commit-hooks release that is younger than ``COOLDOWN``.
+"""
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
+import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.request import Request, urlopen
 
 from scripts.ci import refresh_action_shas
 from scripts.ci.refresh_action_shas import retry
+from scripts.ci.workflow_helpers import append_github_output
 
 REPO_ROOT = Path()
 MAKEFILE_PATH = REPO_ROOT / "Makefile"
 PACKAGE_LOCK_PATH = REPO_ROOT / "package-lock.json"
 PRE_COMMIT_PATH = REPO_ROOT / ".pre-commit-config.yaml"
+COOLDOWN = timedelta(days=7)
 
 PLAYWRIGHT_IMAGE_PATTERN = re.compile(
     r"(?m)^PLAYWRIGHT_CI_IMAGE := "
     r"mcr\.microsoft\.com/playwright:v[^-\s]+-noble@sha256:[0-9a-f]{64}$"
 )
-# uv is not refreshed. tool.uv.required-version is a floor, raised by hand when a
-# newer uv is needed.
 PRE_COMMIT_HOOKS_PATTERN = re.compile(
     r"(?m)(^\s*-\s+repo:\s+https://github\.com/pre-commit/pre-commit-hooks\s*$"
-    r".*?^\s+rev:\s*)\S+",
+    r".*?^\s+rev:\s*)(\S+)",
     re.DOTALL,
 )
 SEMVER_PATTERN = re.compile(r"v?([0-9]+\.[0-9]+\.[0-9]+)")
 DIGEST_PATTERN = re.compile(r"sha256:[0-9a-f]{64}")
 
 
-def github_latest_version(repo: str, *, token: str, timeout: float = 15) -> str:
-    """Return the stable semantic version from a repository's latest GitHub release."""
+def github_release_version(
+    repo: str, *, published_before: datetime, token: str, timeout: float = 15
+) -> str:
+    """Return the version of the newest stable GitHub release published before a time."""
     request = Request(
-        f"https://api.github.com/repos/{repo}/releases/latest",
+        f"https://api.github.com/repos/{repo}/releases",
         headers={
             "Authorization": f"Bearer {token}",
             "Accept": "application/vnd.github+json",
         },
     )
     with urlopen(request, timeout=timeout) as response:
-        payload = json.load(response)
-    tag = payload.get("tag_name") if isinstance(payload, dict) else None
-    match = SEMVER_PATTERN.fullmatch(tag) if isinstance(tag, str) else None
-    if match is None:
-        raise ValueError(f"GitHub returned an invalid latest release tag for {repo}")
-    return match.group(1)
+        releases = json.load(response)
+    for release in releases:
+        match = SEMVER_PATTERN.fullmatch(release["tag_name"])
+        if (
+            match
+            and not release["draft"]
+            and not release["prerelease"]
+            and datetime.fromisoformat(release["published_at"]) < published_before
+        ):
+            return match.group(1)
+    raise ValueError(f"GitHub returned no stable release of {repo} before {published_before}")
 
 
 def locked_playwright_version(path: Path) -> str:
@@ -122,33 +135,74 @@ def refresh_project_pins(
     return changed
 
 
+def installed_versions() -> dict[str, str]:
+    """Return the version of each dependency that this script updates."""
+    hooks = PRE_COMMIT_HOOKS_PATTERN.search(PRE_COMMIT_PATH.read_text(encoding="utf-8"))
+    return {
+        "@playwright/test": locked_playwright_version(PACKAGE_LOCK_PATH),
+        "pre-commit-hooks": hooks.group(2).removeprefix("v") if hooks else "unknown",
+    }
+
+
+def report_updates(before: dict[str, str], after: dict[str, str]) -> None:
+    """Output the version changes for the commit message, in Dependabot's wording.
+
+    ``scripts/ci/dependency_merge.py`` reads these lines. It leaves a pull request without
+    them open.
+    """
+    updates = [
+        f"Updates `{name}` from {before[name]} to {after[name]}"
+        for name in before
+        if before[name] != after[name]
+    ]
+    append_github_output(["updates<<END_OF_UPDATES", *updates, "END_OF_UPDATES"])
+
+
 def main(argv: list[str] | None = None) -> int:
     """Refresh GitHub Action refs and project-owned CI pins."""
-    _ = argv
+    parser = argparse.ArgumentParser(description="Refresh CI pins that Dependabot cannot couple")
+    parser.add_argument("--npm", default="npm", help="npm executable")
+    args = parser.parse_args(argv)
     token = os.environ.get("GH_TOKEN")
     if not token:
         print("GH_TOKEN is required", file=sys.stderr)
         return 1
 
+    before = installed_versions()
+    cutoff = datetime.now(UTC) - COOLDOWN
+    subprocess.run(
+        [
+            args.npm,
+            "install",
+            "--package-lock-only",
+            "--save-dev",
+            "@playwright/test@latest",
+            f"--before={cutoff.isoformat()}",
+        ],
+        check=True,
+    )
+
     resolve_action = refresh_action_shas.make_resolver(
         lambda repo, ref: refresh_action_shas.github_fetch(repo, ref, token=token)
     )
-    changed = refresh_action_shas.refresh_files(refresh_action_shas.WORKFLOW_ROOTS, resolve_action)
+    pinned = refresh_action_shas.refresh_files(refresh_action_shas.WORKFLOW_ROOTS, resolve_action)
 
     playwright_version = locked_playwright_version(PACKAGE_LOCK_PATH)
     playwright_image = f"mcr.microsoft.com/playwright:v{playwright_version}-noble"
-    changed.extend(
-        refresh_project_pins(
-            pre_commit_hooks_version=retry(
-                lambda: github_latest_version("pre-commit/pre-commit-hooks", token=token)
-            ),
-            playwright_version=playwright_version,
-            playwright_digest=retry(lambda: registry_digest(playwright_image)),
-        )
+    refreshed = refresh_project_pins(
+        pre_commit_hooks_version=retry(
+            lambda: github_release_version(
+                "pre-commit/pre-commit-hooks", published_before=cutoff, token=token
+            )
+        ),
+        playwright_version=playwright_version,
+        playwright_digest=retry(lambda: registry_digest(playwright_image)),
     )
 
-    for path in sorted(set(changed)):
+    for path in sorted({*pinned, *refreshed}):
         print(f"Updated {path}")
+    if not pinned:
+        report_updates(before, installed_versions())
     return 0
 
 

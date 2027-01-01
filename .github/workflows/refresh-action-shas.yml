@@ -1,8 +1,14 @@
 name: Refresh CI Pins
 
+# GitHub starts cron runs hours late, so Dependabot's monthly pull requests start this workflow.
+# The cron run covers a month in which Dependabot opens none.
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [requested]
+    branches: ["dependabot/**"]
   schedule:
-    - cron: "0 3 1 * *"
+    - cron: "0 12 1 * *"
   workflow_dispatch:
 
 permissions:
@@ -10,10 +16,43 @@ permissions:
 
 jobs:
   refresh:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      contains(github.event.workflow_run.created_at, '-01T'))
+    concurrency:
+      group: ${{ github.workflow }}
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # One refresh pull request a month is enough. A second automatic run could reset its
+      # branch, reopen it after a maintainer closed it, or open another one. A manual run
+      # does not check.
+      - name: Look for a refresh pull request
+        if: github.event_name != 'workflow_dispatch'
+        id: pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MONTH="$(date -u +%Y%m)"
+          export MONTH
+          found="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls?state=all&per_page=100" \
+            --jq '.[] | select(.head.repo.full_name == env.GITHUB_REPOSITORY)
+              | select(.head.ref | startswith("ci/refresh-ci-pins-"))
+              | select(.state == "open" or (.head.ref | startswith("ci/refresh-ci-pins-" + env.MONTH)))
+              | "#\(.number)"')"
+          found="${found//$'\n'/ }"
+          echo "found=$found" >> "$GITHUB_OUTPUT"
+          if [ -n "$found" ]; then
+            echo "Skipped because of $found. Run this workflow by hand to refresh anyway." \
+              >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Check escalation app credentials
+        if: steps.pending.outputs.found == ''
         id: credentials
         env:
           ESCALATION_APP_ID: ${{ vars.ESCALATION_APP_ID }}
@@ -97,7 +136,7 @@ jobs:
             pyproject.toml
 
       - name: Note missing escalation credentials
-        if: steps.credentials.outputs.available != 'true'
+        if: steps.credentials.outputs.available == 'false'
         run: |
           {
             echo "## Refresh CI Pins"

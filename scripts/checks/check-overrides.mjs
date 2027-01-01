@@ -3,11 +3,15 @@
 /**
  * Checks whether configured npm overrides are still necessary.
  *
- * Approach: copies package.json and .npmrc into a temporary directory with the
- * "overrides" field removed, runs `npm install --package-lock-only`, then runs
- * the policy-driven audit from scripts/ci/run_npm_audit.py. The overrides are
- * stale when that audit passes without them. Temporary dev dependencies listed
- * in config/security_audit.json are removed alongside their overrides.
+ * Approach: copies package.json, package-lock.json, and .npmrc into a temporary
+ * directory, runs `npm install --package-lock-only`, then lists the npm audit
+ * findings through scripts/ci/run_npm_audit.py. It does this once with every
+ * override in place and again with overrides removed. An override is stale when
+ * removing it adds no advisory and no affected copy. A copy is an install path
+ * with its version and source, so the override stays when a copy moves, changes
+ * version, or stops coming from a patched fork. Reviewed exceptions play no part, because both runs list every finding. Temporary dev
+ * dependencies listed in config/security_audit.json are removed alongside their
+ * overrides.
  *
  * This script is fully generic. It reads overrides dynamically from
  * package.json. No package names or versions are hardcoded.
@@ -88,10 +92,10 @@ const extractLines = (err, pattern, max = 8) => {
         .join("\n");
 };
 
-const requireValidInstall = (result) => {
+const requireValidInstall = (result, { allowConflict = true } = {}) => {
     if (result.phase !== "install") return;
     const output = (result.err.stderr ?? result.err.stdout ?? "").toString();
-    if (/npm (?:error|ERR!) code ERESOLVE/u.test(output)) return;
+    if (allowConflict && /npm (?:error|ERR!) code ERESOLVE/u.test(output)) return;
     console.error("Unable to evaluate overrides because npm installation failed.");
     console.error(extractLines(result.err, /npm (?:error|ERR!)/u));
     process.exit(1);
@@ -132,20 +136,23 @@ const testWithout = (overridesToRemove) => {
     if (existsSync(npmConfigPath)) {
         copyFileSync(npmConfigPath, join(tmp, ".npmrc"));
     }
+    // Starting from the lockfile tests the versions the repository installs. npm
+    // would keep a temporary fork from it, so those trials resolve from scratch.
+    const lockPath = join(rootDir, "package-lock.json");
+    if (existsSync(lockPath) && temporaryDevDependencies.length === 0) {
+        copyFileSync(lockPath, join(tmp, "package-lock.json"));
+    }
 
     try {
         run("npm install --package-lock-only --ignore-scripts");
     } catch (err) {
         cleanup();
-        return { ok: false, phase: "install", err };
+        return { phase: "install", err };
     }
 
+    let output;
     try {
-        // Runs the policy-driven npm audit that `make audit-node` uses, so reviewed
-        // exceptions, expiry, fix limits, ambiguous matches, and npm error reports
-        // are judged as CI judges them. Every severity is gated. A higher floor
-        // would report an override stale when its advisory sits below the threshold.
-        execSync(`"${auditPython}" -m scripts.ci.run_npm_audit`, {
+        output = execSync(`"${auditPython}" -m scripts.ci.run_npm_audit --findings-json`, {
             cwd: tmp,
             stdio: "pipe",
             timeout: 180_000,
@@ -153,19 +160,23 @@ const testWithout = (overridesToRemove) => {
         });
     } catch (err) {
         cleanup();
-        // scripts/ci/run_npm_audit.py exits 1 when the policy rejects a completed
-        // audit and 2 when it cannot evaluate one. Any status other than 1,
-        // including shell 126 or 127, means no verdict was reached.
-        if (err.status !== 1) {
-            console.error("Unable to evaluate overrides because the npm audit policy failed.");
-            console.error((err.stderr ?? err.stdout ?? err.message ?? "").toString().trim());
-            process.exit(1);
-        }
-        return { ok: false, phase: "audit", err };
+        console.error("Unable to evaluate overrides because the npm audit failed.");
+        console.error((err.stderr ?? err.stdout ?? err.message ?? "").toString().trim());
+        process.exit(1);
     }
 
+    const { packages } = JSON.parse(readFileSync(join(tmp, "package-lock.json"), "utf8"));
     cleanup();
-    return { ok: true };
+    const advisories = Object.entries(JSON.parse(output.toString()));
+    const copy = (path) => `${path}@${packages[path].version} ${packages[path].resolved}`;
+    return {
+        phase: "audit",
+        advisories: advisories.map(([advisory]) => advisory),
+        affected: advisories.flatMap(([advisory, paths]) => [
+            advisory,
+            ...paths.map((path) => `${advisory} ${copy(path)}`),
+        ]),
+    };
 };
 
 /* ------------------------------------------------------------------ */
@@ -187,14 +198,28 @@ try {
 }
 
 /* ------------------------------------------------------------------ */
-/* 1. Try removing ALL overrides at once (fast path)                   */
+/* 1. Audit with every override in place, to compare each trial with   */
+/* ------------------------------------------------------------------ */
+const baseline = testWithout([]);
+requireValidInstall(baseline, { allowConflict: false });
+if (baseline.advisories.length > 0) {
+    console.log("npm audit reports these advisories with every override in place. They keep an");
+    console.log("override only when removing it adds affected copies:");
+    console.log(`${baseline.advisories.map((advisory) => `  ${advisory}`).join("\n")}\n`);
+}
+
+const isStale = (result) =>
+    result.phase === "audit" && result.affected.every((entry) => baseline.affected.includes(entry));
+
+/* ------------------------------------------------------------------ */
+/* 2. Try removing ALL overrides at once (fast path)                   */
 /* ------------------------------------------------------------------ */
 const allResult = testWithout(names);
 requireValidInstall(allResult);
 
-if (allResult.ok) {
+if (isStale(allResult)) {
     console.log("\u2713 npm install succeeds without any overrides");
-    console.log("\u2713 npm audit passes without any overrides");
+    console.log("\u2713 npm audit reports nothing new without any overrides");
     console.log("\nAll overrides are stale and can be removed.");
 
     if (fix) {
@@ -212,7 +237,9 @@ if (allResult.ok) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 2. Not all removable: test each override individually              */
+/* 3. Not all removable: test each override on top of the ones already */
+/*    found stale, because two can each be stale only while the other  */
+/*    is in place                                                      */
 /* ------------------------------------------------------------------ */
 console.log("\u2717 Cannot remove all overrides at once. Testing individually...\n");
 
@@ -220,9 +247,9 @@ const removable = [];
 const needed = [];
 
 for (const name of names) {
-    const result = testWithout([name]);
+    const result = testWithout([...removable, name]);
     requireValidInstall(result);
-    if (result.ok) {
+    if (isStale(result)) {
         console.log(`  \u2713 ${name}: no longer needed`);
         removable.push(name);
     } else {

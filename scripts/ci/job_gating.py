@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Decide which CI jobs a change needs, then check that exactly those jobs ran.
 
-``changed-areas`` classifies changed paths as ``python``, ``web``, both, or
-neither. The workflow uses those results to select area-specific jobs.
+``changed-areas`` classifies changed paths into the ``python``, ``web``,
+``overrides``, and ``container`` areas. A path can belong to several areas or to
+none. The workflow uses those results to select area-specific jobs.
 
 Path filtering belongs in job conditions, not the workflow trigger. A workflow
 that does not run leaves required checks pending. A job skipped through ``if:``
 reports a conclusion that the aggregate check validates.
 
-Unrecognized paths, unavailable diffs, and missing base commits select both
-areas. New directories therefore receive the full matrix until a rule identifies
+Unrecognized paths, unavailable diffs, and missing base commits select every
+area. New directories therefore receive the full matrix until a rule identifies
 which jobs they require.
 
 ``check-results`` compares each job conclusion with the detected areas. A job
@@ -32,12 +33,17 @@ GitRunner = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]
 
 PYTHON_AREA = "python"
 WEB_AREA = "web"
+OVERRIDES_AREA = "overrides"
+CONTAINER_AREA = "container"
 
-AREAS = (PYTHON_AREA, WEB_AREA)
+AREAS = (PYTHON_AREA, WEB_AREA, OVERRIDES_AREA, CONTAINER_AREA)
 
 PYTHON_ONLY = frozenset({PYTHON_AREA})
 WEB_ONLY = frozenset({WEB_AREA})
-BOTH_AREAS = frozenset(AREAS)
+OVERRIDES_ONLY = frozenset({OVERRIDES_AREA})
+CONTAINER_ONLY = frozenset({CONTAINER_AREA})
+BOTH_RUNTIMES = PYTHON_ONLY | WEB_ONLY
+ALL_AREAS = frozenset(AREAS)
 NO_AREA: frozenset[str] = frozenset()
 
 TRUE = "true"
@@ -74,38 +80,44 @@ class PathRule:
 # carries no meaning. For example, `.github/SECURITY.md` matches both the
 # `.github/` rule and the `*.md` rule, and is treated as infrastructure.
 PATH_RULES: tuple[PathRule, ...] = (
-    # The published package and the suites that exercise it.
-    PathRule("src/", PYTHON_ONLY),
+    # The published package and the suites that exercise it. The container image
+    # installs the package from `src/` and `pyproject.toml`.
+    PathRule("src/", PYTHON_ONLY | CONTAINER_ONLY),
     PathRule("tests/package/", PYTHON_ONLY),
     PathRule("tests/integration/", PYTHON_ONLY),
     PathRule("tests/support/", PYTHON_ONLY),
     PathRule("tests/__init__.py", PYTHON_ONLY),
-    PathRule("pyproject.toml", PYTHON_ONLY),
+    PathRule("pyproject.toml", PYTHON_ONLY | CONTAINER_ONLY),
     PathRule("uv.lock", PYTHON_ONLY),
     # The web app, its Vercel functions, and the shared JavaScript tool
-    # configuration that decides what gets linted, typed, and bundled.
+    # configuration that decides what gets linted, typed, and bundled. The npm
+    # manifests and the audit policy also decide whether an override is needed.
     PathRule("web/", WEB_ONLY),
     PathRule("api/", WEB_ONLY),
     PathRule("config/", WEB_ONLY),
-    PathRule("package.json", WEB_ONLY),
-    PathRule("package-lock.json", WEB_ONLY),
+    PathRule("config/security_audit.json", WEB_ONLY | OVERRIDES_ONLY),
+    PathRule("package.json", WEB_ONLY | OVERRIDES_ONLY),
+    PathRule("package-lock.json", WEB_ONLY | OVERRIDES_ONLY),
     PathRule("vercel.json", WEB_ONLY),
     # Shared infrastructure. Anything here can change how either runtime is
-    # built, linted, or tested, so it runs the whole matrix. `tests/fixtures/`
+    # built, linted, or tested, so it runs both matrices. `tests/fixtures/`
     # holds the cross-runtime parity corpus that both `tests/integration/` and
-    # `web/tests/integration/parity.test.js` read.
-    PathRule("Makefile", BOTH_AREAS),
-    PathRule(".github/", BOTH_AREAS),
-    PathRule("scripts/", BOTH_AREAS),
-    PathRule("tests/tooling/", BOTH_AREAS),
-    PathRule("tests/fixtures/", BOTH_AREAS),
-    PathRule("constraints/", BOTH_AREAS),
-    PathRule("Dockerfile", BOTH_AREAS),
-    PathRule(".dockerignore", BOTH_AREAS),
-    PathRule(".editorconfig", BOTH_AREAS),
-    PathRule(".npmrc", BOTH_AREAS),
-    PathRule(".pre-commit-config.yaml", BOTH_AREAS),
-    PathRule(".yamllint.yml", BOTH_AREAS),
+    # `web/tests/integration/parity.test.js` read. `make container-smoke` also
+    # cleans `shares-parity.csv`.
+    PathRule("Makefile", ALL_AREAS),
+    PathRule(".github/", BOTH_RUNTIMES),
+    PathRule(".github/workflows/ci.yml", ALL_AREAS),
+    PathRule("scripts/", BOTH_RUNTIMES | OVERRIDES_ONLY),
+    PathRule("tests/tooling/", BOTH_RUNTIMES),
+    PathRule("tests/fixtures/", BOTH_RUNTIMES),
+    PathRule("tests/fixtures/shares-parity.csv", BOTH_RUNTIMES | CONTAINER_ONLY),
+    PathRule("constraints/", BOTH_RUNTIMES | CONTAINER_ONLY),
+    PathRule("Dockerfile", BOTH_RUNTIMES | CONTAINER_ONLY),
+    PathRule(".dockerignore", BOTH_RUNTIMES | CONTAINER_ONLY),
+    PathRule(".editorconfig", BOTH_RUNTIMES),
+    PathRule(".npmrc", BOTH_RUNTIMES | OVERRIDES_ONLY),
+    PathRule(".pre-commit-config.yaml", BOTH_RUNTIMES),
+    PathRule(".yamllint.yml", BOTH_RUNTIMES),
     # Prose, agent skills, and local scratch space. These rules match the path
     # without selecting any area. Matching keeps the path out of the fail-open
     # default. Markdown, YAML, and formatting checks still run, because the
@@ -145,22 +157,24 @@ class GatedJob:
 GATED_JOBS: tuple[GatedJob, ...] = (
     GatedJob("Detect changes", "CHANGES_RESULT", NO_AREA),
     GatedJob("Quick gates", "QUICK_GATES_RESULT", NO_AREA),
-    GatedJob("Heavy checks", "HEAVY_CHECKS_RESULT", BOTH_AREAS),
+    GatedJob("Heavy checks", "HEAVY_CHECKS_RESULT", BOTH_RUNTIMES),
     GatedJob("Python compatibility", "PYTHON_COMPATIBILITY_RESULT", PYTHON_ONLY),
     GatedJob("Node.js compatibility", "NODE_COMPATIBILITY_RESULT", WEB_ONLY),
     GatedJob("Web E2E", "WEB_E2E_RESULT", WEB_ONLY),
     GatedJob("Web benchmark", "WEB_BENCHMARK_RESULT", WEB_ONLY),
     GatedJob("Web page speed", "WEB_PAGE_SPEED_RESULT", WEB_ONLY),
+    GatedJob("npm overrides", "NPM_OVERRIDES_RESULT", OVERRIDES_ONLY),
+    GatedJob("Container image", "CONTAINER_IMAGE_RESULT", CONTAINER_ONLY),
 )
 
-AREA_VARIABLES = {PYTHON_AREA: "PYTHON_CHANGED", WEB_AREA: "WEB_CHANGED"}
+AREA_VARIABLES = {area: f"{area.upper()}_CHANGED" for area in AREAS}
 
 
 def classify_path(path: str) -> frozenset[str]:
     """Return the areas one changed path belongs to, defaulting to all of them."""
     matched = [rule.areas for rule in PATH_RULES if rule.matches(path)]
     if not matched:
-        return BOTH_AREAS
+        return ALL_AREAS
     return frozenset().union(*matched)
 
 
@@ -206,7 +220,7 @@ def resolve_areas(
     """Return the areas a diff touches, with the paths behind the verdict for the log."""
     paths = changed_paths(base, head, merge_base=merge_base, runner=runner)
     if paths is None:
-        return BOTH_AREAS, None
+        return ALL_AREAS, None
     return classify_paths(paths), paths
 
 
@@ -237,9 +251,17 @@ def active_areas(env: Mapping[str, str]) -> frozenset[str]:
 
 
 def result_problems(env: Mapping[str, str]) -> list[str]:
-    """Return one message per job whose result does not match what the areas required."""
+    """Return one message per undetected area and per job result the areas did not ask for.
+
+    An area without a ``true`` or ``false`` flag is a broken output in the workflow.
+    Its jobs would skip, and the skip would look correct.
+    """
     active = active_areas(env)
-    problems = []
+    problems = [
+        f"{variable} was '{env.get(variable, '')}', expected 'true' or 'false'."
+        for variable in AREA_VARIABLES.values()
+        if env.get("CHANGES_RESULT") == "success" and env.get(variable) not in (TRUE, FALSE)
+    ]
     for job in GATED_JOBS:
         actual = env.get(job.variable, "")
         expected = job.expected_result(active)

@@ -26,6 +26,8 @@ jobs:
     outputs:
       python: ${{ steps.detect.outputs.python }}
       web: ${{ steps.detect.outputs.web }}
+      overrides: ${{ steps.detect.outputs.overrides }}
+      container: ${{ steps.detect.outputs.container }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -253,6 +255,47 @@ jobs:
       - name: Check page speed budget
         run: make bench-browser-container size_mb=20 runs=3 budget_s=3.5
 
+  # Fails when an npm override is no longer needed, so the change that made it unnecessary also removes it.
+  npm-overrides:
+    name: npm overrides
+    needs: [changes, quick-gates]
+    if: needs.changes.outputs.overrides == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      # The check resolves its own dependency trees and needs no installed packages.
+      # dependency-audit.yml runs the same check on the same Node.js version.
+      - name: CI setup
+        uses: ./.github/actions/ci-setup
+        with:
+          node-version: 24
+          python-version: ""
+          install-node-deps: "false"
+
+      - name: Check that npm overrides are still needed
+        run: make check-overrides
+
+  # Builds the release image and cleans one export with it. Publishing stays in publish.yml.
+  container-image:
+    name: Container image
+    needs: [changes, quick-gates]
+    if: needs.changes.outputs.container == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+
+      - name: Build and try the image
+        run: make container-smoke
+
   ci-result:
     name: CI result
     if: always()
@@ -265,6 +308,8 @@ jobs:
       - web-e2e
       - web-benchmark
       - web-page-speed
+      - npm-overrides
+      - container-image
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -279,6 +324,8 @@ jobs:
         env:
           PYTHON_CHANGED: ${{ needs.changes.outputs.python }}
           WEB_CHANGED: ${{ needs.changes.outputs.web }}
+          OVERRIDES_CHANGED: ${{ needs.changes.outputs.overrides }}
+          CONTAINER_CHANGED: ${{ needs.changes.outputs.container }}
           CHANGES_RESULT: ${{ needs.changes.result }}
           QUICK_GATES_RESULT: ${{ needs.quick-gates.result }}
           HEAVY_CHECKS_RESULT: ${{ needs.heavy-checks.result }}
@@ -287,4 +334,6 @@ jobs:
           WEB_E2E_RESULT: ${{ needs.web-e2e.result }}
           WEB_BENCHMARK_RESULT: ${{ needs.web-benchmark.result }}
           WEB_PAGE_SPEED_RESULT: ${{ needs.web-page-speed.result }}
+          NPM_OVERRIDES_RESULT: ${{ needs.npm-overrides.result }}
+          CONTAINER_IMAGE_RESULT: ${{ needs.container-image.result }}
         run: make ci-check-results

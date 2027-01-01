@@ -8,8 +8,11 @@ from pathlib import Path
 
 import pytest
 from scripts.ci.job_gating import (
-    BOTH_AREAS,
+    ALL_AREAS,
+    BOTH_RUNTIMES,
+    CONTAINER_ONLY,
     NO_AREA,
+    OVERRIDES_ONLY,
     PATH_RULES,
     PYTHON_ONLY,
     WEB_ONLY,
@@ -48,9 +51,14 @@ CI_DOC = Path(__file__).resolve().parents[3] / "docs" / "ci.md"
 DOC_TABLE_HEADING = "### Which jobs run for a change"
 DOC_TABLE_AREAS = {
     "Python": PYTHON_ONLY,
+    "Python, container": PYTHON_ONLY | CONTAINER_ONLY,
     "Web": WEB_ONLY,
-    "Both": BOTH_AREAS,
-    "Neither": NO_AREA,
+    "Web, overrides": WEB_ONLY | OVERRIDES_ONLY,
+    "Python, web": BOTH_RUNTIMES,
+    "Python, web, overrides": BOTH_RUNTIMES | OVERRIDES_ONLY,
+    "Python, web, container": BOTH_RUNTIMES | CONTAINER_ONLY,
+    "All": ALL_AREAS,
+    "None": NO_AREA,
 }
 BACKTICKED = re.compile(r"`([^`]+)`")
 
@@ -78,6 +86,8 @@ def _documented_path_rules() -> dict[str, frozenset[str]]:
 ENVIRONMENT_FOR_FULL_RUN = {
     "PYTHON_CHANGED": "true",
     "WEB_CHANGED": "true",
+    "OVERRIDES_CHANGED": "true",
+    "CONTAINER_CHANGED": "true",
     "CHANGES_RESULT": "success",
     "QUICK_GATES_RESULT": "success",
     "HEAVY_CHECKS_RESULT": "success",
@@ -86,11 +96,15 @@ ENVIRONMENT_FOR_FULL_RUN = {
     "WEB_E2E_RESULT": "success",
     "WEB_BENCHMARK_RESULT": "success",
     "WEB_PAGE_SPEED_RESULT": "success",
+    "NPM_OVERRIDES_RESULT": "success",
+    "CONTAINER_IMAGE_RESULT": "success",
 }
 
 ENVIRONMENT_FOR_DOCS_RUN = {
     "PYTHON_CHANGED": "false",
     "WEB_CHANGED": "false",
+    "OVERRIDES_CHANGED": "false",
+    "CONTAINER_CHANGED": "false",
     "CHANGES_RESULT": "success",
     "QUICK_GATES_RESULT": "success",
     "HEAVY_CHECKS_RESULT": "skipped",
@@ -99,36 +113,41 @@ ENVIRONMENT_FOR_DOCS_RUN = {
     "WEB_E2E_RESULT": "skipped",
     "WEB_BENCHMARK_RESULT": "skipped",
     "WEB_PAGE_SPEED_RESULT": "skipped",
+    "NPM_OVERRIDES_RESULT": "skipped",
+    "CONTAINER_IMAGE_RESULT": "skipped",
 }
 
 
 @pytest.mark.parametrize(
     ("path", "expected"),
     [
-        ("src/linkedin_analyzer/cleaner.py", PYTHON_ONLY),
+        ("src/linkedin_analyzer/cleaner.py", PYTHON_ONLY | CONTAINER_ONLY),
         ("tests/package/test_cleaner.py", PYTHON_ONLY),
         ("tests/integration/test_web_parity.py", PYTHON_ONLY),
         ("tests/support/helpers.py", PYTHON_ONLY),
         ("tests/__init__.py", PYTHON_ONLY),
-        ("pyproject.toml", PYTHON_ONLY),
+        ("pyproject.toml", PYTHON_ONLY | CONTAINER_ONLY),
         ("uv.lock", PYTHON_ONLY),
         ("web/src/app/main.js", WEB_ONLY),
         ("api/report.js", WEB_ONLY),
         ("config/eslint.config.mjs", WEB_ONLY),
-        ("package.json", WEB_ONLY),
-        ("package-lock.json", WEB_ONLY),
+        ("config/security_audit.json", WEB_ONLY | OVERRIDES_ONLY),
+        ("package.json", WEB_ONLY | OVERRIDES_ONLY),
+        ("package-lock.json", WEB_ONLY | OVERRIDES_ONLY),
         ("vercel.json", WEB_ONLY),
-        ("Makefile", BOTH_AREAS),
-        (".github/workflows/ci.yml", BOTH_AREAS),
-        ("scripts/ci/job_gating.py", BOTH_AREAS),
-        ("tests/tooling/ci/test_job_gating.py", BOTH_AREAS),
-        ("constraints/container-build/requirements.txt", BOTH_AREAS),
-        ("Dockerfile", BOTH_AREAS),
-        (".dockerignore", BOTH_AREAS),
-        (".editorconfig", BOTH_AREAS),
-        (".npmrc", BOTH_AREAS),
-        (".pre-commit-config.yaml", BOTH_AREAS),
-        (".yamllint.yml", BOTH_AREAS),
+        ("Makefile", ALL_AREAS),
+        (".github/workflows/ci.yml", ALL_AREAS),
+        (".github/workflows/publish.yml", BOTH_RUNTIMES),
+        ("scripts/checks/check-overrides.mjs", BOTH_RUNTIMES | OVERRIDES_ONLY),
+        ("tests/tooling/ci/test_job_gating.py", BOTH_RUNTIMES),
+        ("constraints/container-build/requirements.txt", BOTH_RUNTIMES | CONTAINER_ONLY),
+        ("Dockerfile", BOTH_RUNTIMES | CONTAINER_ONLY),
+        (".dockerignore", BOTH_RUNTIMES | CONTAINER_ONLY),
+        ("tests/fixtures/shares-parity.csv", BOTH_RUNTIMES | CONTAINER_ONLY),
+        (".editorconfig", BOTH_RUNTIMES),
+        (".npmrc", BOTH_RUNTIMES | OVERRIDES_ONLY),
+        (".pre-commit-config.yaml", BOTH_RUNTIMES),
+        (".yamllint.yml", BOTH_RUNTIMES),
         (".agents/skills/copilot-review-loop/SKILL.md", NO_AREA),
         (".agents/skills/copilot-review-loop/agents/openai.yaml", NO_AREA),
         ("README.md", NO_AREA),
@@ -155,11 +174,11 @@ def test_the_documented_table_lists_exactly_the_rules_that_exist() -> None:
 
 
 def test_classify_path_treats_shared_fixtures_as_both_areas() -> None:
-    """Shared fixtures under tests/fixtures classify as both areas.
+    """Shared fixtures under tests/fixtures belong to both runtimes.
 
     `web/tests/integration/parity.test.js` reads them.
     """
-    assert classify_path("tests/fixtures/parity-corpus.json") == BOTH_AREAS
+    assert classify_path("tests/fixtures/parity-corpus.json") == BOTH_RUNTIMES
 
 
 @pytest.mark.parametrize(
@@ -171,18 +190,20 @@ def test_classify_path_unions_overlapping_rules(path: str) -> None:
 
     These paths match both `.github/` and `*.md`.
     """
-    assert classify_path(path) == BOTH_AREAS
+    assert classify_path(path) == BOTH_RUNTIMES
 
 
 def test_classify_path_fails_open_for_an_unrecognized_path() -> None:
-    """A path that no rule matches runs both areas."""
-    assert classify_path("terraform/main.tf") == BOTH_AREAS
+    """A path that no rule matches runs every area."""
+    assert classify_path("terraform/main.tf") == ALL_AREAS
 
 
 def test_classify_paths_unions_every_changed_path() -> None:
     """Combine the areas of a mixed change rather than taking only the first."""
-    assert classify_paths(["README.md", "src/linkedin_analyzer/cleaner.py"]) == PYTHON_ONLY
-    assert classify_paths(["src/cli.py", "web/src/app/main.js"]) == BOTH_AREAS
+    assert classify_paths(["README.md", "src/linkedin_analyzer/cleaner.py"]) == classify_path(
+        "src/linkedin_analyzer/cleaner.py"
+    )
+    assert classify_paths(["uv.lock", "web/src/app/main.js"]) == BOTH_RUNTIMES
 
 
 def test_classify_paths_of_nothing_selects_nothing() -> None:
@@ -194,7 +215,7 @@ def test_path_rule_matches_only_its_own_pattern_form() -> None:
     """Keep the three pattern forms from matching each other's paths."""
     directory = PathRule("web/", WEB_ONLY)
     suffix = PathRule("*.md", NO_AREA)
-    exact = PathRule("Makefile", BOTH_AREAS)
+    exact = PathRule("Makefile", BOTH_RUNTIMES)
 
     assert directory.matches("web/src/main.js")
     assert not directory.matches("webhooks/main.js")
@@ -295,8 +316,8 @@ def test_resolve_areas_reports_both_the_verdict_and_its_evidence() -> None:
 
 
 def test_resolve_areas_runs_everything_when_the_diff_is_unknown() -> None:
-    """Report both areas and no evidence when the diff could not be computed."""
-    assert resolve_areas("", "", runner=failing_runner) == (BOTH_AREAS, None)
+    """Report every area and no evidence when the diff could not be computed."""
+    assert resolve_areas("", "", runner=failing_runner) == (ALL_AREAS, None)
 
 
 def test_run_git_invokes_the_real_binary() -> None:
@@ -318,7 +339,7 @@ def test_gated_job_requires_success_when_it_is_never_gated() -> None:
     job = GatedJob("Quick gates", "QUICK_GATES_RESULT", NO_AREA)
 
     assert job.expected_result(NO_AREA) == "success"
-    assert job.expected_result(BOTH_AREAS) == "success"
+    assert job.expected_result(BOTH_RUNTIMES) == "success"
 
 
 def test_gated_job_expects_a_skip_only_outside_its_areas() -> None:
@@ -330,7 +351,7 @@ def test_gated_job_expects_a_skip_only_outside_its_areas() -> None:
 
 
 def test_result_problems_accepts_a_full_run() -> None:
-    """Pass when every job ran and succeeded for a change touching both areas."""
+    """Pass when every job ran and succeeded for a change touching every area."""
     assert result_problems(ENVIRONMENT_FOR_FULL_RUN) == []
 
 
@@ -350,10 +371,12 @@ def test_result_problems_accepts_a_documentation_run() -> None:
         ("WEB_E2E_RESULT", "Web E2E"),
         ("WEB_BENCHMARK_RESULT", "Web benchmark"),
         ("WEB_PAGE_SPEED_RESULT", "Web page speed"),
+        ("NPM_OVERRIDES_RESULT", "npm overrides"),
+        ("CONTAINER_IMAGE_RESULT", "Container image"),
     ],
 )
 def test_result_problems_rejects_a_failure_in_any_job(variable: str, label: str) -> None:
-    """Fails on any job that failed while both areas changed.
+    """Fails on any job that failed while every area changed.
 
     Each row is enumerated, so every job in the table is checked.
     """
@@ -371,12 +394,14 @@ def test_result_problems_rejects_a_failure_in_any_job(variable: str, label: str)
         ("WEB_E2E_RESULT", "Web E2E"),
         ("WEB_BENCHMARK_RESULT", "Web benchmark"),
         ("WEB_PAGE_SPEED_RESULT", "Web page speed"),
+        ("NPM_OVERRIDES_RESULT", "npm overrides"),
+        ("CONTAINER_IMAGE_RESULT", "Container image"),
     ],
 )
 def test_result_problems_rejects_any_job_that_ran_outside_its_areas(
     variable: str, label: str
 ) -> None:
-    """Fail any gated job that ran on a change touching neither area."""
+    """Fail any gated job that ran on a change touching no area."""
     environment = {**ENVIRONMENT_FOR_DOCS_RUN, variable: "success"}
 
     assert result_problems(environment) == [f"{label} was 'success', expected 'skipped'."]
@@ -423,9 +448,24 @@ def test_result_problems_rejects_a_failed_detection_job() -> None:
         "WEB_E2E_RESULT": "skipped",
         "WEB_BENCHMARK_RESULT": "skipped",
         "WEB_PAGE_SPEED_RESULT": "skipped",
+        "NPM_OVERRIDES_RESULT": "skipped",
+        "CONTAINER_IMAGE_RESULT": "skipped",
     }
 
     assert result_problems(environment) == ["Detect changes was 'failure', expected 'success'."]
+
+
+@pytest.mark.parametrize("value", [None, "", "yes"])
+def test_result_problems_rejects_an_area_that_detection_did_not_report(value: str | None) -> None:
+    """A missing area flag fails the gate, although the area's job skipped as expected."""
+    environment = {**ENVIRONMENT_FOR_DOCS_RUN}
+    del environment["CONTAINER_CHANGED"]
+    if value is not None:
+        environment["CONTAINER_CHANGED"] = value
+
+    assert result_problems(environment) == [
+        f"CONTAINER_CHANGED was '{value or ''}', expected 'true' or 'false'."
+    ]
 
 
 def test_result_problems_reports_every_offending_job_at_once() -> None:
@@ -445,7 +485,7 @@ def test_result_problems_reports_every_offending_job_at_once() -> None:
 def test_main_changed_areas_writes_the_flags_as_job_outputs(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Writes both flags to GITHUB_OUTPUT."""
+    """Writes every flag to GITHUB_OUTPUT."""
     output = tmp_path / "github-output"
 
     exit_code = main(
@@ -454,7 +494,9 @@ def test_main_changed_areas_writes_the_flags_as_job_outputs(
     )
 
     assert exit_code == 0
-    assert output.read_text(encoding="utf-8") == "python=true\nweb=true\n"
+    assert output.read_text(encoding="utf-8") == (
+        "python=true\nweb=true\noverrides=true\ncontainer=true\n"
+    )
     assert "Could not determine the changed paths" in capsys.readouterr().out
 
 
@@ -479,7 +521,8 @@ def test_report_areas_lists_the_paths_behind_the_verdict(
     _report_areas(PYTHON_ONLY, ["src/cli.py", "README.md"])
 
     assert capsys.readouterr().out == (
-        "Changed paths (2):\n  src/cli.py\n  README.md\npython=true\nweb=false\n"
+        "Changed paths (2):\n  src/cli.py\n  README.md\n"
+        "python=true\nweb=false\noverrides=false\ncontainer=false\n"
     )
 
 
